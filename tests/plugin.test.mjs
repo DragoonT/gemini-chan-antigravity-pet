@@ -2357,12 +2357,34 @@ test('Context uses the latest model turn, ignores torn lines and formats all thr
   const gemini = parseContext(planner(151_800, { model: 'gemini-4-neon-medium', context_limit: 1_000_000 }));
   assert.equal(gemini.contextLimit, 1_000_000);
   assert.equal(gemini.text, '152k');
-  assert.deepEqual(gemini.details, ['151.8k / 1M (15.2%)', 'gemini-4-neon-medium']);
+  assert.equal(gemini.model, 'gemini-4-neon-medium');
+  assert.equal(gemini.modelLabel, 'Gemini 4 Neon');
+  assert.deepEqual(gemini.details, ['151.8k / 1M (15.2%)', 'Gemini 4 Neon']);
   assert.equal(gemini.tone, 'warm');
   assert.equal(parseContext(planner(301_000, { model: 'gemini-4-neon-medium' })).tone, 'high');
   assert.equal(parseContext(planner(71_000, { context_limit: 100_000 })).tone, 'high');
   assert.equal(parseContext(planner(40_000, { context_limit: 100_000 })).tone, 'warm');
   assert.equal(parseContext('null\n{}\n'), null);
+});
+
+test('Context hides thinking levels and keeps model names and variants', () => {
+  for (const [model, label] of [
+    ['Claude Sonnet 5.5 (High)', 'Claude Sonnet 5.5'],
+    ['claude-opus-5-5-max', 'Claude Opus 5.5'],
+    ['gemini-3.5-flash-extra-low', 'Gemini 3.5 Flash'],
+    ['gemini-3.8-flash-tiered', 'Gemini 3.8 Flash'],
+    ['gemini-4-hydrogen-xlow', 'Gemini 4 Hydrogen'],
+    ['gemini-4-hydrogen-xhigh', 'Gemini 4 Hydrogen'],
+    ['gpt-oss-120b-medium', 'Gpt Oss 120b'],
+    ['gemini-2.5-flash-lite', 'Gemini 2.5 Flash Lite'],
+    ['gemini-2.5-flash-thinking', 'Gemini 2.5 Flash Thinking'],
+    ['gemini-3-flash-preview', 'Gemini 3 Flash Preview'],
+    ['gemini-pro-orchestrator-argon', 'Orchestrator (Argon)'],
+  ]) {
+    const context = parseContext(planner(1000, { model }));
+    assert.equal(context.modelLabel, label, model);
+    assert.equal(context.details[1], label, model);
+  }
 });
 
 test('Context reader selects by mtime and reuses the parsed snapshot until mtime or size changes', t => {
@@ -2482,6 +2504,7 @@ test('Context reads SQLite model and actual window, then falls back through a tr
   writeFileSync(join(appData, 'antigravity_state.pbtxt'), 'last_selected_agent_model: MODEL_PLACEHOLDER_M525');
   const fromState = engine.read(target);
   assert.equal(fromState.model, 'gemini-4-hydrogen-high');
+  assert.equal(fromState.modelLabel, 'Gemini 4 Hydrogen');
   assert.equal(fromState.contextLimit, 256_000);
   if (!Database) return;
 
@@ -2506,6 +2529,7 @@ test('Context reads SQLite model and actual window, then falls back through a tr
     db.exec('ROLLBACK');
     const fromDb = engine.read(target);
     assert.equal(fromDb.model, 'gemini-4-carbon-high');
+    assert.equal(fromDb.modelLabel, 'Gemini 4 Carbon');
     assert.equal(fromDb.contextLimit, 1_000_000);
   } finally {
     db.close();
@@ -2528,7 +2552,8 @@ test('Context maps Gemini 4 Neon and refreshes plugin skill counts after ten sec
   skill(plugins, 'shared');
   skill(plugins, 'one');
   skill(join(appData, 'builtin', 'skills'), 'built-in');
-  writeFileSync(join(appData, 'antigravity_state.pbtxt'), 'last_selected_agent_model: MODEL_PLACEHOLDER_M537');
+  const statePath = join(appData, 'antigravity_state.pbtxt');
+  writeFileSync(statePath, 'last_selected_agent_model: MODEL_PLACEHOLDER_M537');
   writeFileSync(join(logs, 'transcript_full.jsonl'),
     JSON.stringify({ type: 'USER_INPUT', step_index: 0, content: 'Hello' }) + '\n');
 
@@ -2537,7 +2562,7 @@ test('Context maps Gemini 4 Neon and refreshes plugin skill counts after ten sec
   const target = engine.select('neon', appData);
   const first = engine.read(target);
   assert.equal(first.model, 'gemini-4-neon-high');
-  assert.equal(first.modelLabel, 'Gemini 4 Neon High');
+  assert.equal(first.modelLabel, 'Gemini 4 Neon');
   assert.equal(first.skillsCount, 3);
   skill(plugins, 'two');
   now += 9999;
@@ -2547,6 +2572,12 @@ test('Context maps Gemini 4 Neon and refreshes plugin skill counts after ten sec
   assert.equal(next.skillsCount, 4);
   assert.notEqual(next.etag, first.etag);
   assert.equal(next.usedTokens, first.usedTokens);
+
+  writeFileSync(statePath, 'last_selected_agent_model: MODEL_PLACEHOLDER_M533');
+  utimesSync(statePath, 1, 1);
+  const afterSwitch = engine.read(target);
+  assert.equal(afterSwitch.model, 'gemini-4-neon-medium');
+  assert.equal(afterSwitch.modelLabel, first.modelLabel);
 });
 
 test('sidebar publishes an atomic Context summary and desktop uses it only while fresh and in scope', t => {
