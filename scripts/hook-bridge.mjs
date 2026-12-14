@@ -116,8 +116,8 @@ export function maybeAutoStartDesktop(event, now = Date.now(), {
   const config = readUnifiedConfig(configPath);
   if (!config.autoStartDesktop || desktopMask(config) === 0) return false;
   if (liveDesktopInstance(pidPath, signal)) return false;
-  // Windows では hook の親がすぐ終わる cmd.exe なので、サイドカーが記録した親に結び付ける。
-  // 記録がなければ起動しない (サイドカーが起動したときに自分でペットを起動する)。
+  // On Windows, hooks run under a short-lived cmd.exe, so bind to the host recorded by the sidecar.
+  // Skip auto-start if no live host is recorded yet (the sidecar will launch the pet on startup).
   const host = hostPid ?? (platform === 'win32' ? recordedDesktopHost(hostPath, signal) : process.ppid);
   if (!host) return false;
   if (!claimAutoStartAttempt(autoStartPath, now, undefined, {

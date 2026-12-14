@@ -15,7 +15,7 @@ function processAlive(pid, signal) {
   return true;
 }
 
-// PID の再利用で別プロセスに結び付かないよう、サイドカーと親の両方が生きているときだけ返す。
+// Only return the recorded host when both sidecar and parent are still alive to avoid PID reuse.
 export function recordedDesktopHost(path = desktopHostPath, signal = process.kill) {
   const record = readJson(path);
   return processAlive(record?.hostPid, signal) && processAlive(record?.sidecarPid, signal)
@@ -154,7 +154,7 @@ function desktopEnvironment(hostPid, platform) {
 }
 
 function resolveDesktopInstallation(sibling, { launcherPath, runtimeDir, platform, approvedRoots }) {
-  const checkout = readJson(launcherPath)?.desktopDir;
+  const checkout = Array.isArray(approvedRoots) ? undefined : readJson(launcherPath)?.desktopDir;
   const appDirectory = statSync(join(sibling, 'package.json'), { throwIfNoEntry: false })?.isFile() ? sibling : checkout;
   const candidates = Array.isArray(approvedRoots) ? approvedRoots : [runtimeDir, checkout, sibling];
   for (const directory of candidates) {

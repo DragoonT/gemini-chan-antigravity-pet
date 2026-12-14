@@ -147,8 +147,8 @@ export function desktopMask(config) {
   return displayKeys.reduce((mask, key, index) => mask | (config[key] ? 1 << index : 0), 0);
 }
 
-// Windows の hook は短命な cmd.exe から呼ばれるため、hook の process.ppid はすぐ消える。
-// Antigravity と同じ寿命を持つサイドカーが親の PID を記録し、hook はそれを使う。
+// On Windows, hooks are invoked via a short-lived cmd.exe so process.ppid exits immediately.
+// The sidecar shares Antigravity's lifetime and records the host PID for hook auto-start and watchdog rebinding.
 export function recordDesktopHost(path = desktopHostPath, { hostPid = process.ppid, sidecarPid = process.pid } = {}) {
   writeJson(path, { hostPid, sidecarPid });
 }

@@ -285,7 +285,7 @@ async function start() {
     for (const { window } of overlays.values()) if (!window.isDestroyed()) syncWindowLevel(window);
   }
 
-  // ユーザーが自分で閉じたときは、自動起動ですぐ出し直さないように記録してから終了する。
+  // Record a user-initiated close so auto-start does not immediately relaunch the pet.
   function quitByUser() {
     try {
       const hostPid = currentDesktopHost(process.env.GEMINI_CHAN_HOST_PID);

@@ -1169,7 +1169,7 @@ test('auto-start launches desktop pet with Antigravity, respects dismissal and c
     assert.equal(launches, 1);
     assert.equal(maybeAutoStartDesktop('SessionStart', 1_080_000, options), true);
     assert.equal(launches, 2);
-    // 別の新しい hostPid では過去の抑止を引き継がない。
+    // A new hostPid must not inherit a previous host's dismissal.
     markAutoStartDismissed(7777, autoStartPath, 1_085_000);
     assert.equal(isAutoStartDismissed(autoStartPath, 1_086_000, () => {}, 7777), true);
     assert.equal(claimAutoStartAttempt(autoStartPath, 1_086_000, undefined, { currentHostPid: 7777, respectDismissal: true }), false);
@@ -1178,7 +1178,7 @@ test('auto-start launches desktop pet with Antigravity, respects dismissal and c
     clearAutoStartDismissed(autoStartPath);
     assert.equal(readJson(autoStartPath).dismissedAt, null);
 
-    // Windows: サイドカーの記録がない、または記録したプロセスが終わっていれば起動も試行の記録もしない。
+    // Windows: skip launch and attempt recording if no live sidecar/host pair is recorded.
     const hostPath = join(runtime, 'desktop-host.json');
     const windows = { ...options, hostPid: undefined, platform: 'win32', hostPath };
     const before = readFileSync(autoStartPath, 'utf8');
@@ -1190,7 +1190,7 @@ test('auto-start launches desktop pet with Antigravity, respects dismissal and c
     }
     assert.equal(readFileSync(autoStartPath, 'utf8'), before);
     assert.equal(launches, 2);
-    // 両方生きていれば、hook の親ではなく記録された親に結び付ける。
+    // When both are alive, bind to the recorded host instead of the hook's parent PID.
     assert.equal(maybeAutoStartDesktop('SessionStart', 1_095_000, windows), true);
     assert.equal(launches, 3);
     assert.equal(launchedHostPid, 5151);
@@ -1211,7 +1211,7 @@ test('auto-start launches desktop pet with Antigravity, respects dismissal and c
     assert.match(desktop, /shared\\('Auto-Start with Antigravity', 'autoStartDesktop'\\)/);
     assert.match(desktop, /currentDesktopHost\\(process\\.env\\.GEMINI_CHAN_HOST_PID\\)/);
     assert.match(desktop, /markAutoStartDismissed\\(hostPid\\)/);
-    // メニューとタスクバーのどちらで閉じても、閉じたことを記録する。
+    // Closing from either the menu or taskbar records user dismissal.
     assert.match(desktop, /onClose: quitByUser/);
     assert.match(desktop, /label\\('Close All Desktop Windows'\\), click: quitByUser/);
     const sidecar = readFileSync(join('sidecars/gemini_chan/main.mjs'), 'utf8');
@@ -4112,14 +4112,17 @@ test('electronExecutable and launchDesktopDetached anchor executables to approve
     mkdirSync(bin, { recursive: true });
     mkdirSync(dist, { recursive: true });
     writeJson(join(dir, 'package.json'), {});
-    const exeName = process.platform === 'win32' ? 'electron.exe' : 'electron';
+    const exeName = process.platform === 'darwin'
+      ? join('Electron.app', 'Contents', 'MacOS', 'Electron')
+      : process.platform === 'win32' ? 'electron.exe' : 'electron';
     writeFileSync(join(bin, process.platform === 'win32' ? 'electron.cmd' : 'electron'), '');
     writeFileSync(join(electron, 'path.txt'), exeName);
     const exe = join(dist, exeName);
+    mkdirSync(dirname(exe), { recursive: true });
     writeFileSync(exe, '', { mode: 0o755 });
     return exe;
   };
-  const unapprovedExe = makeElectron(unapprovedCheckout);
+  makeElectron(unapprovedCheckout);
   writeJson(launcherPath, { desktopDir: unapprovedCheckout });
   assert.equal(electronExecutable(unapprovedCheckout, process.platform, { approvedRoots: [approvedRoot] }), undefined);
   assert.equal(launchDesktopDetached(sibling, {
@@ -4129,6 +4132,11 @@ test('electronExecutable and launchDesktopDetached anchor executables to approve
 
   const approvedExe = makeElectron(approvedRoot);
   assert.equal(electronExecutable(approvedRoot, process.platform, { approvedRoots: [approvedRoot] }), approvedExe);
+  const missingSibling = join(runtime, 'missing-sibling-desktop');
+  assert.equal(launchDesktopDetached(missingSibling, {
+    launcherPath, pidPath, runtimeDir: approvedRoot, signal: () => {},
+    launch: () => assert.fail('Unapproved checkout appDirectory must not launch')
+  }), false);
   let launchedFile;
   assert.equal(launchDesktopDetached(sibling, {
     launcherPath, pidPath, runtimeDir: approvedRoot, signal: () => {},
