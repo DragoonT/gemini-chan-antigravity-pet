@@ -20,11 +20,11 @@
 </p>
 
 <p align="center">
-  <a href="https://x.com/OrangeOrcaDraws/status/2133926590837092696"><img src="docs/images/duo-v2.gif" width="640" alt="Gemini-chan và Claude-chan đập tay bên cạnh hai vòng ngữ cảnh và hạn mức" /></a>
+  <a href="https://x.com/OrangeOrcaDraws/status/2133926590837092696"><img src="docs/images/x-demo-54s.webp" width="880" alt="Video đầy đủ về Gemini-chan và Claude-chan trên thanh bên và màn hình desktop" /></a>
 </p>
 
 <p align="center">
-  <a href="https://x.com/OrangeOrcaDraws/status/2133926590837092696">Xem video đầy đủ 54 giây trên X</a> · <a href="https://github.com/OrangeOrcaDraws/gemini-chan-antigravity-pet/releases/tag/v2.0.0">Tải v2.0.0</a>
+  <a href="https://x.com/OrangeOrcaDraws/status/2133926590837092696">Xem video có âm thanh trên X (54 giây)</a> · <a href="https://github.com/OrangeOrcaDraws/gemini-chan-antigravity-pet/releases/tag/v2.0.0">Tải v2.0.0</a>
 </p>
 
 ## Điểm nổi bật

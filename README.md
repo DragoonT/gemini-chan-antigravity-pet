@@ -20,11 +20,11 @@
 </p>
 
 <p align="center">
-  <a href="https://x.com/OrangeOrcaDraws/status/2133926590837092696"><img src="docs/images/duo-v2.gif" width="640" alt="Gemini-chan and Claude-chan high-five beside the desktop context and quota rings" /></a>
+  <a href="https://x.com/OrangeOrcaDraws/status/2133926590837092696"><img src="docs/images/x-demo-54s.webp" width="880" alt="Full Antigravity demo showing Gemini-chan and Claude-chan in the sidebar and on the desktop" /></a>
 </p>
 
 <p align="center">
-  <a href="https://x.com/OrangeOrcaDraws/status/2133926590837092696">Watch the full 54-second demo on X</a> · <a href="https://github.com/OrangeOrcaDraws/gemini-chan-antigravity-pet/releases/tag/v2.0.0">Download v2.0.0</a>
+  <a href="https://x.com/OrangeOrcaDraws/status/2133926590837092696">Watch with sound on X (54s)</a> · <a href="https://github.com/OrangeOrcaDraws/gemini-chan-antigravity-pet/releases/tag/v2.0.0">Download v2.0.0</a>
 </p>
 
 ## Highlights
