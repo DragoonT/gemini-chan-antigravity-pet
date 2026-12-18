@@ -23,13 +23,15 @@ const modelRates = new Map(Object.entries({
 
 const count = value => Number.isSafeInteger(value) && value > 0 ? value : 0;
 
-export function summarizeApiValue(steps, normalizeModel) {
+export function summarizeApiValue(steps, normalizeModel, family) {
   let uncachedTokens = 0, readTokens = 0, writeTokens = 0, outputTokens = 0;
   let pricedCalls = 0, unpricedCalls = 0;
   let cost = 0, readCost = 0, savings = 0;
   for (const step of steps) {
     // A checkpoint describes the window change. Planner rows carry recorded model usage.
     if (step.type !== 'PLANNER_RESPONSE') continue;
+    const slug = normalizeModel(step.model);
+    if (family && !matchesPoolFamily(slug, family)) continue;
     const input = count(step.input_tokens);
     const read = count(step.cache_read_tokens);
     const write = count(step.cache_creation_input_tokens ?? step.cache_write_tokens);
@@ -39,7 +41,7 @@ export function summarizeApiValue(steps, normalizeModel) {
     readTokens += read;
     writeTokens += write;
     outputTokens += output;
-    const model = normalizeModel(step.model).replace(/-(?:tiered-)?(?:tiered|minimal|(?:extra-|x)?(?:low|high)|medium|max|none)$/, '');
+    const model = slug.replace(/-(?:tiered-)?(?:tiered|minimal|(?:extra-|x)?(?:low|high)|medium|max|none)$/, '');
     const rate = modelRates.get(model);
     if (!rate) {
       unpricedCalls++;
@@ -51,7 +53,7 @@ export function summarizeApiValue(steps, normalizeModel) {
     savings += read * (rate.input - rate.read);
   }
 
-  if (!pricedCalls && !unpricedCalls) return null;
+  if (!pricedCalls && !unpricedCalls) return family ? emptyCycleSummary : null;
   const inputTokens = uncachedTokens + readTokens + writeTokens;
   return {
     uncachedTokens, readTokens, writeTokens, outputTokens,

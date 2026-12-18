@@ -45,7 +45,7 @@ import { createOverlayInput, popupOverlayMenu } from '../desktop/overlay-input.m
 import { createTaskbarHost } from '../desktop/taskbar-host.mjs';
 import { createLogger } from '../desktop/logger.mjs';
 import { formatQuotaAlert, formatQuotaReport, trackQuotaStep } from '../desktop/quota.mjs';
-import { bubbleRemaining, createQuoteThrottle, minDisplayMs } from '../desktop/quote-throttle.mjs';
+import { hasBubbleRoom, bubbleRemaining, createQuoteThrottle, minDisplayMs } from '../desktop/quote-throttle.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const read = file => JSON.parse(readFileSync(join(root, file), 'utf8'));
@@ -455,7 +455,8 @@ test('sidecar status selects actions in both modes and restores Auto with its ow
   };
   const catalog = [
     { id: 'coding', label: 'Coding', group: 'work', frames: [], video: '/assets/videos/coding.webm', playbackRate: 1.18 },
-    { id: 'sleeping', label: 'Napping', group: 'reaction', frames: [] }
+    { id: 'sleeping', label: 'Napping', group: 'reaction', frames: [] },
+    { id: 'holo_desk', label: 'Holographic Desk', group: 'work', frames: [] }
   ];
   const requests = [];
   const reports = [];
@@ -505,7 +506,7 @@ test('sidecar status selects actions in both modes and restores Auto with its ow
       if (snapshot.desktopPet.active && !snapshot.display.showPet) snapshot.display.showPet = true;
       else snapshot.desktopPet.active = !snapshot.desktopPet.active;
     }
-    if (path === '/api/actions') return Response.json({ actions: catalog, quoteBooks: { en: {} } });
+    if (path === '/api/actions') return Response.json({ actions: catalog, claudeMenu: { holo_desk: 'coding' }, quoteBooks: { en: {} } });
     if (path.startsWith('/assets/videos/')) return new Response('video');
     if (path === '/assets/states/idle_01.png') return new Response(null, { status: 404 });
     if (path === '/api/action') {
@@ -519,6 +520,7 @@ test('sidecar status selects actions in both modes and restores Auto with its ow
   const browserScript = readFileSync(join(root, 'sidecars/gemini_chan/app.js'), 'utf8')
     .replace(/^import .+;$/gm, '');
   runInNewContext(browserScript, {
+    hasBubbleRoom,
     createLruCache, createLoopBoundary, bindRoleDuet: () => ({ update() {}, stop() {} }),
     actionLabel, contextTooltip, normalizeLanguage, t: translate, createSoundPlayer,
     createQuotePicker: () => () => 'Picked ' + ++quotePicks,
@@ -663,6 +665,17 @@ test('sidecar status selects actions in both modes and restores Auto with its ow
   assert.equal(get('resume-auto').hidden, true);
   assert.equal(requests.filter(path => path === '/assets/videos/coding.webm').length, 1);
   assert.ok(videos.length > 1 && videos.every(video => video.playbackRate === 1.18 && video.loop));
+  snapshot.characterId = 'claude';
+  tick();
+  await flush();
+  assert.equal(get('action-character').textContent, 'Claude-chan');
+  assert.equal(get('work').children[1].hidden, true);
+  assert.equal(get('work').children[0].hidden, false);
+  snapshot.characterId = 'gemini';
+  tick();
+  await flush();
+  assert.equal(get('work').children[1].hidden, false);
+  assert.equal(get('action-character').textContent, 'Gemini-chan');
   snapshot.notice = { id: 1, text: 'Hello', expiresAt: Date.now() + 10_000 };
   tick();
   await flush();
@@ -2950,6 +2963,22 @@ test('sidebar returns recorded API value only for the visible conversation and u
     const { apiValue } = state({ conversationId: id });
     assert.equal(apiValue.totalTokens, 6200);
     assert.equal(apiValue.costUsd, 0.008);
+    const view = value => setting({ conversationId: id, key: 'apiProvider', value });
+    const gemini = view('gemini');
+    assert.equal(gemini.apiValue.costUsd, 0.0048);
+    assert.equal(gemini.apiValue.readTokens, 2000);
+    assert.equal(gemini.apiCycleId, 'gemini:5h');
+    assert.equal(gemini.activeProvider, 'claude');
+    assert.equal(gemini.characterId, 'claude');
+    assert.equal(state({ conversationId: id }).display.apiProvider, 'gemini');
+    assert.equal(state({ explicitEmpty: true }).apiCycleId, 'gemini:5h');
+    assert.equal(state({ explicitEmpty: true }).apiValue, null);
+    const claude = view('claude');
+    assert.equal(claude.apiValue.costUsd, 0.0032);
+    assert.equal(claude.apiValue.totalTokens, 3100);
+    assert.equal(claude.apiCycleId, 'claude:5h');
+    assert.equal(claude.quotaSelection, 'gemini:weekly');
+    assert.equal(view('auto').apiValue.costUsd, 0.008);
     assert.equal(state({ conversationId: id }).apiCycleId, 'claude:5h');
     assert.equal(state({ conversationId: id }).quotaSelection, 'gemini:weekly');
     assert.equal(state({ explicitEmpty: true }).apiCycleId, null);
@@ -3272,7 +3301,7 @@ test('unified configuration migrates legacy files once and preserves all eight v
     showPet: false, showQuotaRing: true, showContextRing: false, lastActiveDesktopMask: 2,
     quotaRingDisplay: 'always', contextRingDisplay: 'hidden', edgeInset: 0, ignoreReducedMotion: false, showDockIcon: false,
     characterPosition: { x: 326, y: 273 }, quotaRingPosition: null, contextRingPosition: null,
-    language: 'zh', apiPeriod: 'weekly', sidebarPalette: 'google', sfxEnabled: true, showBubble: false, quietBubbles: false, alwaysOnTop: false,
+    language: 'zh', apiProvider: 'auto', apiPeriod: 'weekly', sidebarPalette: 'google', sfxEnabled: true, showBubble: false, quietBubbles: false, alwaysOnTop: false,
     side: 'right', scale: 1.2, skin: 'auto', claudeSkin: 'auto', characterMode: 'auto', defaultCharacter: 'gemini',
     quotaSelection: 'claude:weekly', contextRingMode: 'percent',
     showSidecarDesktopControls: true, showSidecarContextCard: true, showSidecarQuotaCard: false, showAllModelQuotas: false,
@@ -5044,6 +5073,7 @@ test('sidebar renders desktop control and update preferences and wires their act
 
   const browserScript = readFileSync(join(root, 'sidecars/gemini_chan/app.js'), 'utf8').replace(/^import .+;$/gm, '');
   runInNewContext(browserScript, {
+    hasBubbleRoom,
     createLruCache, createLoopBoundary, bindRoleDuet: () => ({ update() {}, stop() {} }),
     quotaName: (_language, name) => name,
     actionLabel, contextTooltip, normalizeLanguage, t: translate, createQuotePicker, createSoundPlayer, createQuoteThrottle,
@@ -5065,6 +5095,13 @@ test('sidebar renders desktop control and update preferences and wires their act
   await flush();
 
   await t.test('cache summaries stay scoped and browsing quotas never rebinds the ring', async () => {
+    for (const [button, key, value] of [
+      ['character-claude', 'characterMode', 'claude'], ['api-gemini', 'apiProvider', 'gemini'],
+      ['character-auto', 'characterMode', 'auto'], ['api-auto', 'apiProvider', 'auto']
+    ]) {
+      await get(button).click();
+      assert.deepEqual(presentations.at(-1), { key, value });
+    }
     const cycleButton = get('api-value-cycle-badge');
     assert.equal(cycleButton.textContent, 'Gemini · Weekly');
     for (const value of ['5h', 'weekly']) {
@@ -6457,7 +6494,9 @@ function runDesktopMain(t, config, scenario, firstLoads = {}, beforeImport = '')
       }
       setIgnoreMouseEvents(value) { this.ignored = value; }
       setMenuBarVisibility() {}
-      setAlwaysOnTop() {}
+      setVisibleOnAllWorkspaces() {}
+      setWindowButtonVisibility() {}
+      setAlwaysOnTop(enabled, level) { this.level = enabled && level; }
       setSkipTaskbar() {}
     }
     export class Tray extends EventEmitter { setToolTip() {} setContextMenu() {} }
@@ -6468,7 +6507,7 @@ function runDesktopMain(t, config, scenario, firstLoads = {}, beforeImport = '')
       register(_shortcut, callback) { this.toggle = callback; return true; },
       unregisterAll() {}
     };
-    export const nativeImage = { createFromPath: () => ({ resize: () => ({}) }) };
+    export const nativeImage = { createFromPath: () => ({ resize: () => ({ toPNG() {}, addRepresentation() {} }) }) };
   `;
   const electronUrl = 'data:text/javascript,' + encodeURIComponent(electron);
   const shapeUrl = 'data:text/javascript,' + encodeURIComponent(`
@@ -6492,6 +6531,10 @@ function runDesktopMain(t, config, scenario, firstLoads = {}, beforeImport = '')
   const loader = `
     export function resolve(name, context, next) {
       if (name === 'electron') return { url: ${JSON.stringify(electronUrl)}, shortCircuit: true };
+      if (name === './host-focus.mjs') return {
+        url: 'data:text/javascript,' + encodeURIComponent('export function watchHostFocus(cb) { globalThis.focusChanged = cb; return () => { globalThis.focusChanged = null; }; }'),
+        shortCircuit: true
+      };
       if (name === './x11-input-shape.mjs' && context.parentURL.endsWith('/desktop/main.mjs')) {
         return { url: ${JSON.stringify(shapeUrl)}, shortCircuit: true };
       }
@@ -6533,6 +6576,35 @@ function runDesktopMain(t, config, scenario, firstLoads = {}, beforeImport = '')
   assert.equal(result.status, 0, result.stderr || result.stdout);
   assert.equal(readJson(join(runtime, 'desktop-pet.pid')), null, 'normal exit removes the published PID');
 }
+
+for (const os of ['darwin', 'win32', 'linux']) test(os + ' follows Antigravity without overriding manual hiding or global pinning', t => {
+  runDesktopMain(t, { alwaysOnTop: false }, `
+    const all = visible => [cat, quota, context].every(w => w.visible === visible);
+    assert.ok(all(false));
+    globalThis.focusChanged(true);
+    await eventually(() => all(true));
+    assert.equal(cat.level, 'floating');
+    globalShortcut.toggle();
+    globalThis.focusChanged(false);
+    globalThis.focusChanged(true);
+    assert.ok(all(false));
+    globalShortcut.toggle();
+    assert.ok(all(true));
+    globalThis.focusChanged(false);
+    assert.ok(all(false));
+    setUnifiedConfig({ alwaysOnTop: true });
+    await eventually(() => all(true));
+    assert.equal(cat.level, 'screen-saver');
+    assert.equal(globalThis.focusChanged, null);
+    setUnifiedConfig({ alwaysOnTop: false });
+    await eventually(() => all(false));
+    globalThis.focusChanged(true);
+    assert.ok(all(true));
+    globalThis.focusChanged(null);
+    assert.ok(all(true));
+    assert.equal(cat.level, false);
+  `, {}, `Object.defineProperty(process, 'platform', { value: '${os}' });`);
+});
 
 test('desktop keeps an ambient clip through work and starts the work clock after Done', t => {
   runDesktopMain(t, { showPet: true }, `
@@ -6758,6 +6830,7 @@ test('desktop renderer idles on WebM, keeps one rAF through landing and resyncs 
         press = { id: 1, at: 0, element: character };
       } });`);
   const renderer = runInNewContext(source, {
+    hasBubbleRoom,
     window: { addEventListener() {}, pet: { setHitRegions() {}, finishDrag: async () => true } },
     document, clearTimeout, performance: { now: () => 20 }, getComputedStyle: () => ({ borderTopLeftRadius: '0' }),
     requestAnimationFrame: callback => { pending.set(++nextId, callback); return nextId; },
@@ -7835,7 +7908,14 @@ test('the desktop character menu updates playback in place and stores the shared
     assert.equal(switched.characterId, 'claude');
     assert.ok(!switched.action.video || switched.action.video.includes('/assets/characters/claude/'));
     cat.send('menu');
+    const poses = () => Menu.shown.filter(entry => ['Work States', 'Reactions & Specials', 'Chill & Vibes'].includes(entry.label)).flatMap(entry => entry.submenu);
+    assert.equal(poses().length, 14);
+    assert.ok(Menu.shown.some(entry => entry.label === 'Claude-chan'));
+    poses().find(entry => entry.label === 'Coding').click();
+    assert.equal(cat.invoke('init').action.mediaId, 'coding');
     Menu.shown.find(entry => entry.label === 'Character').submenu[0].click();
+    cat.send('menu');
+    assert.equal(poses().length, 37);
     assert.equal(cat.invoke('init').characterId, 'gemini');
   `);
 });
@@ -7927,4 +8007,35 @@ test('quota handoff recognizes only an actual empty and current family window', 
   assert.equal(exhaustedQuotaFamilies(freshQuota(quota, now + 1, now), now), undefined);
   quota.windows.gemini5h.fraction = 0;
   assert.equal(exhaustedQuotaFamilies(freshQuota(quota, now - 1, now), now), 'gemini,claude');
+});
+
+test('focus readers ignore stale X11 answers, fall back on exit and stop cleanly', async () => {
+  const { watchHostFocus } = await import('../desktop/host-focus.mjs');
+  const { PassThrough } = await import('node:stream');
+  for (const platform of ['win32', 'linux']) {
+    const child = new EventEmitter();
+    child.stdout = new PassThrough();
+    child.kill = () => child.killed = true;
+    const seen = [], queries = [];
+    const stop = watchHostFocus(value => seen.push(value), () => {}, platform, () => child,
+      (file, args, opts, finish) => queries.push(finish), { DISPLAY: ':0' });
+    if (platform === 'linux') {
+      child.stdout.write('_NET_ACTIVE_WINDOW(WINDOW): window id # 0x11\n_NET_ACTIVE_WINDOW(WINDOW): window id # 0x12\n');
+      queries[1](null, 'WM_CLASS(STRING) = "antigravity", "Antigravity"');
+      queries[0](null, 'WM_CLASS(STRING) = "other", "Other"');
+      child.stdout.write('_NET_ACTIVE_WINDOW(WINDOW): window id # 0x0\n');
+    } else child.stdout.write('1\r\n0\r\n');
+    child.emit('close');
+    child.stdout.write('1\n');
+    stop();
+    assert.equal(child.killed, true);
+    assert.deepEqual(seen, [true, false, null]);
+  }
+});
+
+test('the overhead bubble leaves jumping clips extra headroom', () => {
+  const done = { id: 'done', video: 'done.webm' };
+  assert.equal(hasBubbleRoom(done, 'gemini'), false);
+  assert.equal(hasBubbleRoom(done, 'claude'), true);
+  assert.equal(hasBubbleRoom({ id: 'idle' }, 'claude'), false);
 });

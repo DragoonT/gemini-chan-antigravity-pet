@@ -156,9 +156,9 @@ h1 span { color: var(--accent); }
   position: relative;
   /* Interactive speech can appear even with automatic bubbles off.
      Reserve three lines, padding and tail independently of quote visibility. */
-  --speech-space: calc(3 * 16px + 10px + 10px);
+  --speech-space: calc(3 * 19px + 10px + 10px);
   flex: 1 0 auto;
-  min-height: 218px;
+  min-height: 227px;
   max-height: max(340px, 110cqw);
   display: flex;
   flex-direction: column;
@@ -186,15 +186,15 @@ h1 span { color: var(--accent); }
 }
 .studio > .bubble {
   position: absolute;
-  top: 6px;
+  bottom: calc(100% - var(--speech-space) + 8px);
   display: flex;
   align-items: center;
   max-width: min(calc(100% - 16px), 300px);
   min-height: 32px;
   margin: 0;
   padding: 5px 13px;
-  font-size: 13px;
-  line-height: 16px;
+  font-size: 15px;
+  line-height: 19px;
   pointer-events: auto;
   cursor: pointer;
   z-index: 2;
@@ -315,7 +315,14 @@ h1 span { color: var(--accent); }
   to { translate: 0 0; opacity: 1; }
 }
 
+@supports (bottom: anchor(top)) {
+  .studio > .bubble { position-anchor: --companion; bottom: calc(anchor(top) + 8px); }
+  .pet[data-bubble-room]:has(.video-sprite) + .bubble {
+    bottom: calc(anchor(top) + 10px - anchor-size(height) * .125);
+  }
+}
 .pet {
+  anchor-name: --companion;
   position: relative;
   isolation: isolate;
   display: grid;
@@ -543,15 +550,16 @@ h1 span { color: var(--accent); }
 #notice, #desktop-notice { margin-bottom: 8px; overflow-wrap: anywhere; }
 #desktop-setup, #desktop-command { margin-bottom: 8px; max-width: 100%; }
 #desktop-command { width: 100%; }
-#quota-switch {
+.provider-switch {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   margin-top: 6px;
   padding: 2px;
   border-radius: 9px;
   background: color-mix(in srgb, var(--ink) 6%, var(--page));
 }
-#quota-switch button {
+.provider-switch button {
   padding: 4px 2px;
   border: 0;
   border-radius: 7px;
@@ -560,9 +568,11 @@ h1 span { color: var(--accent); }
   font-size: 11px;
   font-weight: 600;
 }
-#quota-switch button:hover { color: var(--ink); }
-#view-claude { --brand: #e58255; }
-#quota-switch button[aria-pressed="true"] {
+.provider-switch button:hover { color: var(--ink); }
+#api-switch { grid-template-columns: .75fr 1fr 1.35fr; }
+#character-switch { margin: 3px 0 6px; }
+#view-claude, #api-claude, #character-claude { --brand: #e58255; }
+.provider-switch button[aria-pressed="true"] {
   background: color-mix(in srgb, var(--brand, var(--accent)) 18%, var(--surface));
   color: var(--ink);
   box-shadow: 0 1px 3px #0002;
@@ -730,6 +740,9 @@ h1 span { color: var(--accent); }
   box-shadow: 0 12px 34px #17102d40;
   font: 12px/1.3 system-ui, sans-serif;
 }
+.character-heading { display: flex; justify-content: space-between; padding: 4px 7px; color: var(--gc-muted); }
+#action-character { color: var(--ink); }
+.menu-group:has(> .menu-button):not(:has(> .menu-button:not([hidden]))) { display: none; }
 .menu-group { display: grid; gap: 1px; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
 .menu-group h2, .pinned { padding: 3px 7px; font-size: 11px; font-weight: 600; }
 .menu-button {

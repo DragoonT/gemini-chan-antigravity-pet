@@ -1,4 +1,5 @@
 import { BrowserWindow, Menu, Tray, app, globalShortcut, ipcMain, nativeImage, protocol, screen } from 'electron';
+import { watchHostFocus } from './host-focus.mjs';
 import { watchFile } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -119,6 +120,19 @@ async function start() {
   let petAnchor;
   let placementPending = false;
   let overlayHidden = false;
+  let hostActive = false;
+  let stopFocus;
+  function syncFocusMode() {
+    stopFocus?.();
+    hostActive = false;
+    stopFocus = !settings.alwaysOnTop ? watchHostFocus(active => {
+      if (exiting || active === hostActive) return;
+      hostActive = active;
+      if (active === null) setAlwaysOnTop();
+      if (!active && drag) endDrag();
+      syncVisibility();
+    }, error => log('Antigravity focus monitor', error)) : undefined;
+  }
   let lastUpdate = 0;
   let ringsRevealed = false;
   let nearEdge = false;
@@ -293,6 +307,7 @@ async function start() {
   function syncWindowLevel(target) {
     if (mac) target.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
     if (settings.alwaysOnTop) target.setAlwaysOnTop(true, 'screen-saver', 1);
+    else if (hostActive !== null) target.setAlwaysOnTop(true, 'floating');
     else target.setAlwaysOnTop(false);
   }
 
@@ -537,12 +552,13 @@ async function start() {
     for (const [kind, overlay] of overlays) {
       const { window, page, input, loading, failed } = overlay;
       if (loading || failed || window.isDestroyed() || page.isCrashed()) continue;
-      const show = visible[kind] && !overlayHidden;
+      // A ready pet can start in the background and must still accept stop requests.
+      if (visible[kind]) publishDesktopStatus();
+      const show = visible[kind] && !overlayHidden && (settings.alwaysOnTop || hostActive !== false);
       if (show && !window.isVisible()) {
         input.poll(screen.getCursorScreenPoint());
         window.showInactive();
         page.send('pet:update', { ...stateFor(kind), overlayRestored: true });
-        publishDesktopStatus();
       } else if (!show && window.isVisible()) {
         page.send('pet:dismiss-report');
         window.hide();
@@ -574,7 +590,6 @@ async function start() {
       placementPending = false;
       place();
     }
-    syncVisibility();
     if (previous.autoMode !== presentation.autoMode || previous.pinned !== presentation.pinned) {
       actionSelectionRevision++;
       clips.cancel(Date.now());
@@ -583,8 +598,10 @@ async function start() {
     }
     if (settings.alwaysOnTop !== presentation.alwaysOnTop) {
       settings.alwaysOnTop = presentation.alwaysOnTop;
+      syncFocusMode();
       setAlwaysOnTop();
     }
+    syncVisibility();
     if (previous.showDockIcon !== presentation.showDockIcon) {
       syncDockVisibility(presentation.showDockIcon);
     }
@@ -878,7 +895,7 @@ async function start() {
 
   function buildMenu(kind) {
     const prefs = readUnifiedConfig();
-    const selected = playback.selected;
+    const selected = actions.get(playback.selected)?.mediaId ?? playback.selected;
     const { language } = prefs;
     const label = key => t(language, key);
     const skinKey = getCharacter(assets.characterId).skinKey;
@@ -890,21 +907,28 @@ async function start() {
     });
     return Menu.buildFromTemplate([
       ...(kind ? [{ label: label(kind === 'character' && assets.characterId === 'claude' ? 'Hide Claude-chan' : hideSettings[kind][0]), click: () => hideElement(kind) }, { type: 'separator' }] : []),
+      { label: label('Character'),
+        submenu: [[label('Automatic'), 'auto'],
+          ['Gemini-chan', 'gemini'], ['Claude-chan', 'claude']].map(([name, id]) => ({
+          label: name, type: 'radio', checked: prefs.characterMode === id,
+          click: () => changePresentation('characterMode', id)
+        })) },
       { label: label(source.followLabel), type: 'checkbox', checked: selected === null,
         click: () => selectAction(null) },
       { label: label('Lock Selected Action'), type: 'checkbox', checked: settings.lockAction,
         click: item => {
-          const selectedAction = actions.get(selected);
-          const pinned = item.checked ? selectedAction && !selectedAction.oneShot ? selected : source.idleAction : null;
+          const selectedAction = actions.get(playback.selected);
+          const pinned = item.checked ? selectedAction && !selectedAction.oneShot ? playback.selected : source.idleAction : null;
           if (setUnifiedConfig({ autoMode: !item.checked, pinned })) update({ forceConfig: true });
         } },
+      { label: character.name, enabled: false },
       ...groups.map(([key, group]) => ({
         label: label(key),
-        submenu: character.actions.filter(action => action.group === group).map(action => ({
+        submenu: assets.actions.filter(action => action.group === group && action.id === action.mediaId).map(action => ({
           label: actionLabel(language, action), type: 'checkbox', checked: selected === action.id,
           click: () => selectAction(action.id)
         }))
-      })),
+      })).filter(entry => entry.submenu.length),
       { type: 'separator' },
       { label: label('Feed Tokens'), enabled: prefs.showPet, click: () => {
         if (update({ interactive: true })?.state === 'error') return;
@@ -949,12 +973,6 @@ async function start() {
       shared('Automatic Bubbles', 'showBubble'),
       shared('Sound Effects', 'sfxEnabled'),
       shared('Ignore Reduced Motion', 'ignoreReducedMotion'),
-      { label: label('Character'),
-        submenu: [[label('Automatic'), 'auto'],
-          ['Gemini-chan', 'gemini'], ['Claude-chan', 'claude']].map(([name, id]) => ({
-          label: name, type: 'radio', checked: prefs.characterMode === id,
-          click: () => changePresentation('characterMode', id)
-        })) },
       { label: label('Language'), submenu: Object.entries(languages).map(([id, name]) => ({
         label: name, type: 'radio', checked: id === language, click: () => changePresentation('language', id)
       })) },
@@ -1281,6 +1299,8 @@ async function start() {
   }
 
   place();
+  syncFocusMode();
+  app.once('before-quit', () => stopFocus?.());
   windowsReady = true;
   log('Desktop pet started', { platform: process.platform, scale: windowScale, position });
   void syncDockVisibility(presentation.showDockIcon);

@@ -25,8 +25,8 @@
 
 ## Highlights
 
-- **Native sidebar + optional floating desktop pet.** Uses Antigravity’s official plugin format (`plugin.json`, six lifecycle hooks in `hooks.json`, and an auxiliary-pane sidecar), plus an optional always-on-top Electron desktop pet. Gemini-chan is an unofficial fan project.
-- **Two companions, 37 actions.** In **Settings → General → Character**, choose **Automatic** to follow the model in your current conversation, or keep Gemini-chan or Claude-chan on screen. Each has her own lines and outfits. Claude-chan uses 14 core animations across the 37 actions.
+- **Native sidebar + optional floating desktop pet.** Uses Antigravity’s official plugin format (`plugin.json`, six lifecycle hooks in `hooks.json`, and an auxiliary-pane sidecar), plus an optional Electron desktop pet. With **Always on Top** off, the pet and both rings follow the active Antigravity app on macOS, Windows (Windows PowerShell), and Linux X11 (requires `xprop` and `_NET_ACTIVE_WINDOW`). Wayland and systems without a supported focus reader use normal window stacking. Enable **Always on Top** to keep them over other apps. Existing settings are preserved. Gemini-chan is an unofficial fan project.
+- **Two companions, 37 actions.** In **Actions → Character** or the desktop right-click menu under **Character**, choose **Auto** to follow the model in your current conversation, or keep Gemini-chan or Claude-chan on screen. Each has her own lines and outfits. Claude-chan uses 14 core animations across the 37 actions.
 - **Shared scenes.** Watch for a high five when you switch models, a handoff when a quota runs out, or a joint scene when Gemini and Claude work in separate conversations at the same time.
 - **Four sidebar palettes.** Choose **Google** (default), **Native**, **Aurora**, or **Sakura** under **Settings → Sidebar → Color Theme**. The sidebar follows the host’s light or dark mode.
 - **API-equivalent value.** See estimated cost and cache savings for this conversation and the current quota cycle. Click the period label to switch between **Weekly** and **5h**.
@@ -118,6 +118,7 @@ You can also run the desktop pet without opening the Antigravity IDE sidebar —
 ### Controls & Shortcuts
 
 - Click **Desktop Pet** (**桌宠** in Chinese) in the Gemini-chan sidebar to pause or restore the desktop overlay. If only the rings are visible, the first click shows Gemini-chan alongside the rings.
+- **Actions** shows the current companion’s own animations in the sidebar and desktop menu (14 for Claude-chan, 37 for Gemini-chan). Automatic events can still reuse related animations.
 - **Auto-Start with Antigravity** is opt-in (off by default). Enable it in **Settings → Desktop Display** or the desktop right-click menu to launch the desktop pet on session start or when the sidebar opens; the pet is bound to the Antigravity process and exits with it. **Close All Desktop Windows** pauses auto-start until the next session or an Antigravity restart.
 - Press **⌘⇧G** on macOS or **Ctrl+Shift+G** on Windows/Linux to toggle visibility while running, or use the system tray menu to hide, show, or quit.
 - A desktop pet launched from the sidebar exits automatically when Antigravity closes. For local development, run `npm install` inside `desktop/`. If the Electron binary is missing, run `node node_modules/electron/install.js`, then start with `npm start`.
@@ -134,8 +135,8 @@ You can also run the desktop pet without opening the Antigravity IDE sidebar —
 
 | Reading | What it covers |
 | --- | --- |
-| **This conversation** | Recorded calls in this chat, including earlier models if you switched mid-conversation. |
-| **Current cycle** | Calls across local conversations for the current model group (Gemini or Claude/GPT). The period defaults to **Weekly** and remembers your last choice, including **5h**. |
+| **This conversation** | Auto includes all recorded calls in this chat. Select Gemini or Claude/GPT on the API card to filter both rows and the details. |
+| **Current cycle** | Calls across local conversations for the selected group (Auto follows the current model). The period defaults to **Weekly** and remembers your last choice, including **5h**. |
 | **Cache hit / Saved** | The left side shows cached input tokens. The right side estimates how much more those reads would have cost at the regular input rate. |
 | **Context** | The active context window. Its cache hit percentage describes the last call. |
 

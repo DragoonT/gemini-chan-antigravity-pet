@@ -417,6 +417,10 @@ function summarize(steps, { id = null, known = true, database = {}, selected = '
     cacheHitRate, cacheReadTokens, sessionCacheRate: ratio(sessionCache, sessionInput),
     compactionCount, compactionSavedTokens,
     apiValue: summarizeApiValue(steps, modelSlug),
+    apiByProvider: {
+      gemini: summarizeApiValue(steps, modelSlug, 'gemini'),
+      claude: summarizeApiValue(steps, modelSlug, 'claude')
+    },
     buckets: Object.fromEntries(bucketNames.map(name => [name, { tokens: totals[name], pct: ratio(totals[name], usedTokens) }])),
     topTools: [...toolTokens].filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1])
       .slice(0, 5).map(([name, count]) => ({ name, tokens: count })),

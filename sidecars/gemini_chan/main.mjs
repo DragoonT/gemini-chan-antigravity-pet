@@ -132,6 +132,7 @@ function actionsWithQuotes() {
     resolveAssets('gemini', config.skin, evaluateRoutine());
   return {
     actions: actions.map(action => ({ ...action, quotes: states[action.id] })),
+    claudeMenu: getCharacter('claude').actionFallback,
     characterId, activeSkinId, availableSkins, fallbackFrame, ambient, quoteBooks, claudeQuotes
   };
 }
@@ -325,7 +326,11 @@ function snapshot(data, now = Date.now(), announceEvents = true, context) {
   // Use the same model as Context, independent of the pet and its quota ring.
   const apiModel = conversation && context?.conversationId === conversation && context.model ||
     (conversation && hook?.conversationId === conversation && hook.modelSlug) || '';
-  const apiFamily = ['gemini', 'claude'].find(family => matchesPoolFamily(apiModel, family));
+  const activeProvider = ['gemini', 'claude'].find(family => matchesPoolFamily(apiModel, family)) ?? null;
+  const apiFamily = presentation.apiProvider === 'auto' ? activeProvider : presentation.apiProvider;
+  const apiValue = conversation && context?.conversationId === conversation && context.apiValue
+    ? presentation.apiProvider === 'auto' ? context.apiValue : context.apiByProvider?.[apiFamily] ?? null
+    : null;
   const apiCycleId = apiFamily ? apiFamily + ':' + presentation.apiPeriod : null;
   const selected = characterForConversation(presentation, context, hook, conversation);
   const characterId = clips.active && !changedConversation && presentation.characterMode === 'auto' && assets
@@ -448,7 +453,7 @@ function snapshot(data, now = Date.now(), announceEvents = true, context) {
     language, display: presentation, completion, showContext: presentation.showSidecarContextCard,
     update: updates.available(presentation.checkUpdates),
     context,
-    apiValue: conversation && context?.conversationId === conversation ? context.apiValue : null,
+    apiValue, activeProvider,
     apiCycleId,
     apiValueCycle: apiCycleId && cycleApiValue.read(
       apiCycleId, quotaPool(currentQuota, apiCycleId),

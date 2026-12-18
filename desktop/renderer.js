@@ -6,7 +6,7 @@ import { actionPlaybackRate, createVideoSlots } from './action-playback.mjs';
 import { createToyRenderer } from './toy-renderer.mjs';
 import { measureVisibleHitRegions } from './hit-test.mjs';
 import { characterHitRegions, ringRadius, ringReportPlacement } from './layout.mjs';
-import { bubbleRemaining, createQuoteThrottle } from './quote-throttle.mjs';
+import { hasBubbleRoom, bubbleRemaining, createQuoteThrottle } from './quote-throttle.mjs';
 import { contextTooltip, quotaName, t } from '../sidecars/gemini_chan/i18n.mjs';
 import { lowQuotaThreshold } from '../sidecars/gemini_chan/quota.mjs';
 import { createSoundPlayer } from '../sidecars/gemini_chan/sfx.mjs';
@@ -463,6 +463,9 @@ function showQuote(quote) {
   line.textContent = text;
   bubble.dataset.bubbleStyle = style || 'speech';
   bubble.hidden = false;
+  // Keep longer custom quotes beside the character instead of covering the face.
+  delete bubble.dataset.long;
+  if (bubble.offsetHeight > 56) bubble.dataset.long = 'true';
   bubble.classList.remove('popping', 'fading', 'is-popping');
   measureHitRegions();
   cancelAnimationFrame(quoteAnimation);
@@ -580,6 +583,7 @@ function render(next) {
   const immediate = characterChanged || selectionChanged || toyStarted || next.immediateAction || document.hidden || motion.matches;
   const patted = previous && previous.patCount !== next.patCount;
   if (next.showPet && (actionChanged || visibilityChanged || refreshSkin || selectionChanged)) {
+    bubble.toggleAttribute('data-room', hasBubbleRoom(next.action, next.characterId));
     video.load(next.action, next.playbackToken, refreshSkin, immediate);
     refreshSkin = false;
   } else if (next.showPet && immediate) {

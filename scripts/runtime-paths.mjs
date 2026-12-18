@@ -138,7 +138,7 @@ export const weeklyQuotaDefaults = {
 };
 const booleanDefaults = {
   showPet: true, showQuotaRing: true, showContextRing: true,
-  sfxEnabled: false, showBubble: true, quietBubbles: true, alwaysOnTop: true, showDockIcon: false,
+  sfxEnabled: false, showBubble: true, quietBubbles: true, alwaysOnTop: process.platform !== 'darwin', showDockIcon: false,
   showSidecarDesktopControls: true, showSidecarContextCard: true, showSidecarQuotaCard: true, showAllModelQuotas: false, checkUpdates: true, autoMode: true,
   ignoreReducedMotion: false, autoStartDesktop: false
 };
@@ -147,6 +147,7 @@ const pinnableActions = new Set(JSON.parse(readFileSync(new URL('../sidecars/gem
 const validators = {
   ...Object.fromEntries(Object.keys(booleanDefaults).map(key => [key, value => typeof value === 'boolean'])),
   ...Object.fromEntries(positionKeys.map(key => [key, value => value === null || isPoint(value)])),
+  apiProvider: value => ['auto', 'gemini', 'claude'].includes(value),
   apiPeriod: value => value === 'weekly' || value === '5h',
   sidebarPalette: value => ['google', 'native', 'aurora', 'sakura'].includes(value),
   language: value => Object.hasOwn(languages, value),
@@ -257,6 +258,7 @@ function normalizeConfig(data) {
     lastActiveDesktopMask: mask || (Number.isInteger(savedMask) && savedMask > 0 && savedMask <= allDesktopItems
       ? savedMask : allDesktopItems),
     language: normalizeLanguage(data?.language),
+    apiProvider: validators.apiProvider(data?.apiProvider) ? data.apiProvider : 'auto',
     apiPeriod: validators.apiPeriod(data?.apiPeriod) ? data.apiPeriod : 'weekly',
     sidebarPalette: validators.sidebarPalette(data?.sidebarPalette) ? data.sidebarPalette : 'google',
     side: isDesktopSide(data?.side) ? data.side : 'left',

@@ -3,7 +3,7 @@ import { createLruCache } from '../../scripts/lru-cache.mjs';
 import { createLoopBoundary } from '../../scripts/loop-boundary.mjs';
 import { actionLabel, normalizeLanguage, quotaName, t } from './i18n.mjs';
 import { contextReadouts, contextTokenCount, renderContextBreakdown } from '../../scripts/context-display.mjs';
-import { bubbleRemaining, createQuoteThrottle } from '../../desktop/quote-throttle.mjs';
+import { hasBubbleRoom, bubbleRemaining, createQuoteThrottle } from '../../desktop/quote-throttle.mjs';
 import { createQuotePicker } from './quotes.mjs';
 import { createSoundPlayer } from './sfx.mjs';
 import { normalizeWeeklyQuotaDays, normalizeWeeklyQuotaSegments, quotaMeterCopy, renderQuotaMeter } from './quota-format.mjs';
@@ -11,6 +11,7 @@ import { normalizeWeeklyQuotaDays, normalizeWeeklyQuotaSegments, quotaMeterCopy,
 const $ = id => document.getElementById(id);
 const actions = new Map();
 const actionButtons = new Map();
+let claudeMenu = {};
 const defaultIdleFrame = '/assets/states/idle_01.png';
 const imageCache = createLruCache(12, promise => void promise.then(url => url && URL.revokeObjectURL(url)));
 const videoCache = createLruCache(8);
@@ -206,6 +207,7 @@ async function animateFrames(action, ownRevision, token) {
 }
 
 function animate(action, token) {
+  $('pet').toggleAttribute('data-bubble-room', hasBubbleRoom(action, data?.characterId));
   if (token !== undefined && action.oneShot !== true) action = { ...action, oneShot: true };
   cancelVideoLoad?.();
   const ownRevision = ++revision;
@@ -407,11 +409,20 @@ function buildQuotaGroups(groups, interactive) {
 // Browsing a provider is local to this view. Only a meter click changes the desktop ring.
 let quotaPreview;
 const quotaProviders = ['gemini', 'claude'];
+const switches = { character: 'characterMode', api: 'apiProvider' };
+for (const [prefix, key] of Object.entries(switches)) {
+  for (const value of ['auto', ...quotaProviders]) {
+    $(prefix + '-' + value).addEventListener('click', () => update('/api/presentation', { key, value }));
+  }
+}
+function activeProvider(snapshot) {
+  return snapshot && 'activeProvider' in snapshot ? snapshot.activeProvider : snapshot?.apiCycleId?.split(':')[0];
+}
 function renderQuotaView(snapshot) {
   const sections = Array.from($('pools').children);
   const single = !snapshot.display?.showAllModelQuotas &&
     quotaProviders.every(id => sections.some(section => section.dataset.provider === id));
-  const model = snapshot.apiCycleId || snapshot.context?.model || snapshot.context?.modelLabel || '';
+  const model = activeProvider(snapshot) || snapshot.context?.model || snapshot.context?.modelLabel || '';
   const current = /^(claude|gpt)/i.test(model) ? 'claude'
     : /^(gemini|orchestrator)/i.test(model) ? 'gemini'
     : snapshot.quotaSelection?.startsWith('claude:') ? 'claude' : 'gemini';
@@ -537,7 +548,9 @@ function render(snapshot) {
   $('mode-pin').hidden = settings.autoMode;
   $('resume-auto').hidden = settings.autoMode;
   const currentLabel = actionLabel(language, statusAction);
-  const pinnedLabel = actionLabel(language, actions.get(pinned));
+  const isClaude = snapshot.characterId === 'claude';
+  const menuPin = isClaude ? claudeMenu[pinned] ?? pinned : pinned;
+  const pinnedLabel = actionLabel(language, actions.get(menuPin));
   const activity = settings.autoMode
     ? [label('Auto'), currentLabel, ...(showTool ? [hook.tool] : [])].join(' · ')
     : pinnedLabel;
@@ -556,23 +569,37 @@ function render(snapshot) {
   setText('auto-check', settings.autoMode ? '✓' : '↺');
   $('pinned').hidden = settings.autoMode;
   setText('pinned', label('Pinned: {action}', { action: pinnedLabel }));
+  for (const [prefix, key] of Object.entries(switches)) {
+    const selected = snapshot.display?.[key] ?? 'auto';
+    for (const id of ['auto', ...quotaProviders]) {
+      $(prefix + '-' + id).setAttribute('aria-pressed', String(id === selected));
+    }
+  }
+  if (characterChanged || newLanguage) {
+    setText('action-character', isClaude ? 'Claude-chan' : 'Gemini-chan');
+    $('actions').scrollTop = 0;
+  }
   for (const [id, { button, text }] of actionButtons) {
+    button.hidden = isClaude && Object.hasOwn(claudeMenu, id);
     text.textContent = actionLabel(language, actions.get(id));
-    button.setAttribute('aria-pressed', !settings.autoMode && id === pinned);
+    button.setAttribute('aria-pressed', !settings.autoMode && id === menuPin);
   }
   renderSettings(snapshot.display ?? {});
   renderUpdate(snapshot.display?.checkUpdates ? snapshot.update : null,
     previous?.display?.checkUpdates ? previous.update : null);
   renderUpdateFeedback();
   renderContext(snapshot.context);
-  renderApiValue(snapshot.apiValue, snapshot.apiValueCycle, snapshot.apiCycleId, snapshot.display?.apiPeriod);
+  const provider = snapshot.display?.apiProvider;
+  const scope = provider === 'gemini' ? 'Gemini' : provider === 'claude' ? 'Claude/GPT' : '';
+  setText('api-value-scope', (scope ? scope + ' · ' : '') + label('Conversation total · API list-price estimate'));
+  renderApiValue(snapshot.apiValue, snapshot.apiValueCycle, snapshot.apiCycleId, snapshot.display?.apiPeriod, Boolean(scope));
   const desktopHint = snapshot.desktopPet?.hint;
   $('desktop-notice').hidden = !desktopHint;
   setText('desktop-notice', desktopHint ? label(desktopHint) : '');
   $('desktop-setup').hidden = !snapshot.desktopPet?.setupCommand;
   if ($('desktop-setup').hidden) $('desktop-command').hidden = true;
   if (previous?.conversationId !== snapshot.conversationId ||
-      previous?.apiCycleId?.split(':')[0] !== snapshot.apiCycleId?.split(':')[0] ||
+      activeProvider(previous) !== activeProvider(snapshot) ||
       previous?.context?.model !== snapshot.context?.model ||
       previous?.context?.modelLabel !== snapshot.context?.modelLabel ||
       snapshot.display?.showAllModelQuotas) quotaPreview = undefined;
@@ -734,8 +761,8 @@ cycleButton.addEventListener('click', () => {
   }));
 });
 
-function renderApiValue(value, cycle, cycleId, period = 'weekly') {
-  const key = JSON.stringify([value, cycle, cycleId, period, language]);
+function renderApiValue(value, cycle, cycleId, period = 'weekly', manual = false) {
+  const key = JSON.stringify([value, cycle, cycleId, period, language, manual]);
   if (key === apiValueKey) return;
   apiValueKey = key;
   const count = number => Number.isFinite(number) ? number.toLocaleString(language) : '—';
@@ -765,7 +792,7 @@ function renderApiValue(value, cycle, cycleId, period = 'weekly') {
   const caption = family ? quotaName(language, provider + ' · ' + duration) : label(duration);
   cycleButton.hidden = false;
   cycleButton.dataset.family = family ?? '';
-  cycleButton.textContent = caption.replace('Claude / GPT', 'Claude/GPT');
+  cycleButton.textContent = manual ? label(duration) : caption.replace('Claude / GPT', 'Claude/GPT');
   cycleButton.title = label('Switch API period to {period}', { period: label(period === '5h' ? 'Weekly' : '5h') });
   cycleButton.setAttribute('aria-label', caption + '. ' + cycleButton.title);
   setAmount('api-value-cost', dollars(value?.costUsd));
@@ -1005,6 +1032,7 @@ function closeActions() {
 
 function positionActions(x, y, context) {
   const menu = $('actions');
+  menu.scrollTop = 0;
   menu.style.left = Math.min(Math.max(8, x), Math.max(8, innerWidth - menu.offsetWidth - 8)) + 'px';
   menu.style.top = Math.min(Math.max(8, y), Math.max(8, innerHeight - menu.offsetHeight - 8)) + 'px';
   if (context) $('auto').focus();
@@ -1155,7 +1183,9 @@ $('refresh').addEventListener('click', refreshQuota);
 
 async function start() {
   try {
-    const { actions: catalog, quoteBooks, claudeQuotes, fallbackFrame } = await json('/api/actions');
+    const response = await json('/api/actions');
+    const { actions: catalog, quoteBooks, claudeQuotes, fallbackFrame } = response;
+    claudeMenu = response.claudeMenu ?? {};
     const makePickers = books => Object.fromEntries(Object.entries(books ?? {})
       .map(([id, book]) => [id, createQuotePicker(book)]));
     pickersByCharacter = { gemini: makePickers(quoteBooks), claude: makePickers(claudeQuotes) };

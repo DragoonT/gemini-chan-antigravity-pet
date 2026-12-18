@@ -26,7 +26,7 @@
 ## Điểm nổi bật
 
 - **Thanh bên (Sidebar) gốc + Thú cưng nổi trên màn hình (tùy chọn).** Sử dụng định dạng plugin chuẩn của Antigravity (`plugin.json`, 6 lifecycle hooks trong `hooks.json` và một auxiliary-pane sidecar), cùng ứng dụng thú cưng nổi Electron (`Always on Top`) tùy chọn. Gemini-chan là dự án fan-made không chính thức.
-- **Hai nhân vật, 37 hành động.** Trong **Settings → General → Character**, chọn **Automatic** để nhân vật thay đổi theo mô hình của cuộc trò chuyện hiện tại, hoặc chọn cố định Gemini-chan hay Claude-chan. Mỗi nhân vật có lời thoại và trang phục riêng. Claude-chan dùng 14 hoạt ảnh chính cho 37 hành động.
+- **Hai nhân vật, 37 hành động.** Trong **Actions → Character** hoặc **Character** trên menu chuột phải của thú cưng, chọn **Auto** để nhân vật thay đổi theo mô hình của cuộc trò chuyện hiện tại, hoặc chọn cố định Gemini-chan hay Claude-chan. Mỗi nhân vật có lời thoại và trang phục riêng. Claude-chan dùng 14 hoạt ảnh chính cho 37 hành động.
 - **Cảnh tương tác.** Hai nhân vật có thể đập tay khi bạn đổi mô hình, bàn giao công việc khi hết hạn mức hoặc cùng xuất hiện khi Gemini và Claude làm việc song song trong hai cuộc trò chuyện.
 - **Bốn bảng màu.** Vào **Settings → Sidebar → Color Theme** để chọn **Google** (mặc định), **Native**, **Aurora** hoặc **Sakura**. Thanh bên tự chuyển sáng hoặc tối theo ứng dụng.
 - **API-equivalent value.** Xem chi phí ước tính và số tiền tiết kiệm nhờ bộ nhớ đệm cho cuộc trò chuyện và chu kỳ hiện tại. Nhấp vào nhãn chu kỳ để chuyển giữa **Weekly** và **5h**.
@@ -126,8 +126,8 @@ node scripts/setup-desktop.mjs
 
 | Mục | Phạm vi |
 | --- | --- |
-| **This conversation** | Các lượt gọi đã ghi nhận trong cuộc trò chuyện này, kể cả các mô hình dùng trước khi chuyển đổi. |
-| **Current cycle** | Các lượt gọi trong mọi cuộc trò chuyện trên máy thuộc nhóm mô hình hiện tại (Gemini hoặc Claude/GPT). Mặc định là **Weekly**. Lựa chọn gần nhất được lưu lại, kể cả **5h**. |
+| **This conversation** | Auto tính mọi lượt gọi trong cuộc trò chuyện. Chọn Gemini hoặc Claude/GPT trên thẻ API để lọc cả hai dòng và phần chi tiết. |
+| **Current cycle** | Các lượt gọi trong mọi cuộc trò chuyện trên máy thuộc nhóm đã chọn (Auto theo mô hình hiện tại). Mặc định là **Weekly**. Lựa chọn gần nhất được lưu lại, kể cả **5h**. |
 | **Cache hit / Saved** | Bên trái là số token đầu vào đọc từ bộ nhớ đệm. Bên phải là số tiền ước tính tiết kiệm được so với giá đầu vào thông thường. |
 | **Context** | Cửa sổ ngữ cảnh hiện tại. Tỷ lệ trúng bộ nhớ đệm chỉ tính cho lần gọi gần nhất. |
 

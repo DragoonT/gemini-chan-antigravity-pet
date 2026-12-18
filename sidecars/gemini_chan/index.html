@@ -38,13 +38,6 @@
     <input id="desktop-command" type="text" readonly data-label="Desktop install command" aria-label="Desktop install command" data-desktop-control hidden>
 
     <section class="studio surface" data-label="Companion" aria-label="Companion">
-      <div id="quote" class="bubble" data-bubble-style="speech" role="button" tabindex="0" aria-live="polite" data-title="Pop speech bubble" title="Pop speech bubble" hidden>
-        <span id="quote-line" class="quote-line"></span>
-        <span class="bubble-heart" aria-hidden="true">♡</span>
-        <svg class="bubble-tail" viewBox="0 0 16 10" aria-hidden="true">
-          <path d="M.5 0 4.5 8.5Q4.7 9 5.2 8.6L15.5 0"/>
-        </svg>
-      </div>
       <button id="pet" class="pet" type="button" aria-label="Pet Gemini-chan" aria-controls="actions">
         <span class="sprite" id="sprite" aria-hidden="true">
           <svg class="placeholder" viewBox="0 0 160 160" fill="none" aria-hidden="true">
@@ -60,6 +53,13 @@
         </span>
         <span id="hearts" class="hearts" aria-hidden="true"></span>
       </button>
+      <div id="quote" class="bubble" data-bubble-style="speech" role="button" tabindex="0" aria-live="polite" data-title="Pop speech bubble" title="Pop speech bubble" hidden>
+        <span id="quote-line" class="quote-line"></span>
+        <span class="bubble-heart" aria-hidden="true">♡</span>
+        <svg class="bubble-tail" viewBox="0 0 16 10" aria-hidden="true">
+          <path d="M.5 0 4.5 8.5Q4.7 9 5.2 8.6L15.5 0"/>
+        </svg>
+      </div>
       <div class="stage-badges">
         <div class="status">
           <button id="mode" class="small-button mode" type="button" title="Choose an action" popovertarget="actions" aria-controls="actions" disabled>
@@ -104,6 +104,11 @@
         <h2 id="api-value-heading" data-text="API-equivalent value">API-equivalent value</h2>
         <button type="button" id="api-value-cycle-badge" class="model-badge api-value-badge" hidden></button>
       </header>
+      <div id="api-switch" class="provider-switch" role="group" aria-labelledby="api-value-heading">
+        <button id="api-auto" type="button" data-text="Auto" aria-pressed="true">Auto</button>
+        <button id="api-gemini" type="button" aria-pressed="false">Gemini</button>
+        <button id="api-claude" type="button" aria-pressed="false">Claude/GPT</button>
+      </div>
       <div class="api-value-tiles">
         <div class="api-value-tile" data-tone="session">
           <span class="api-value-tile-label" data-text="This conversation">This conversation</span>
@@ -155,7 +160,7 @@
         <button id="refresh" data-label="Refresh Quota" data-title="Refresh Quota" class="icon-button" type="button" title="Refresh quota" aria-label="Refresh quota">↻</button>
       </header>
       <p id="quota-message" data-text="Checking quotas…" role="status">Checking quotas…</p>
-      <div id="quota-switch" role="group" aria-labelledby="quota-heading" hidden>
+      <div id="quota-switch" class="provider-switch" role="group" aria-labelledby="quota-heading" hidden>
         <button id="view-gemini" type="button" aria-controls="pools" aria-pressed="false">Gemini</button>
         <button id="view-claude" type="button" aria-controls="pools" aria-pressed="false">Claude &amp; GPT</button>
       </div>
@@ -180,6 +185,12 @@
   </main>
 
   <div id="actions" data-label="Companion actions" class="actions" popover="auto" role="group" aria-label="Companion actions">
+    <div class="character-heading"><span data-text="Character">Character</span><strong id="action-character">Gemini-chan</strong></div>
+    <div id="character-switch" class="provider-switch" role="group" data-label="Character" aria-label="Character">
+      <button id="character-auto" type="button" data-text="Auto" aria-pressed="true">Auto</button>
+      <button id="character-gemini" type="button" aria-pressed="false">Gemini</button>
+      <button id="character-claude" type="button" aria-pressed="false">Claude</button>
+    </div>
     <button id="auto" class="menu-button" type="button" aria-pressed="true">
       <span id="auto-check" class="menu-icon" aria-hidden="true">✓</span> <span data-text="Auto · Follow Agent">Auto · Follow Agent</span>
     </button>
