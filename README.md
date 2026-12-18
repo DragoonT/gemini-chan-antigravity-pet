@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/Code-MIT-7964bd?style=flat-square" alt="Code license MIT" /></a>
-  <img src="https://img.shields.io/badge/Zero%20Dependencies-7964bd?style=flat-square" alt="Zero Dependencies" />
+  <img src="https://img.shields.io/badge/Version-2.0.0-7964bd?style=flat-square" alt="Version 2.0.0" />
   <img src="https://img.shields.io/badge/Zero%20Context%20Tokens-7964bd?style=flat-square" alt="Zero Context Tokens" />
   <img src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-7964bd?style=flat-square" alt="macOS · Windows · Linux" />
 </p>
@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  She follows your builds, blushes when you pet her, and takes low quota personally.
+  Switch from Gemini to Claude mid-task and watch Gemini-chan hand the job to Claude-chan.
 </p>
 
 <p align="center">
@@ -26,10 +26,13 @@
 ## Highlights
 
 - **Native sidebar + optional floating desktop pet.** Uses Antigravity’s official plugin format (`plugin.json`, six lifecycle hooks in `hooks.json`, and an auxiliary-pane sidecar), plus an optional always-on-top Electron desktop pet. Gemini-chan is an unofficial fan project.
-- **37 WebM animated states.** The sidebar and floating desktop pet share 37 bundled transparent VP9 WebM animations, with PNG frames as fallback.
+- **Two companions, 37 actions.** In **Settings → General → Character**, choose **Automatic** to follow the model in your current conversation, or keep Gemini-chan or Claude-chan on screen. Each has her own lines and outfits. Claude-chan uses 14 core animations across the 37 actions.
+- **Shared scenes.** Watch for a high five when you switch models, a handoff when a quota runs out, or a joint scene when Gemini and Claude work in separate conversations at the same time.
+- **Four sidebar palettes.** Choose **Google** (default), **Native**, **Aurora**, or **Sakura** under **Settings → Sidebar → Color Theme**. The sidebar follows the host’s light or dark mode.
+- **API-equivalent value.** See estimated cost and cache savings for this conversation and the current quota cycle. Click the period label to switch between **Weekly** and **5h**.
 - **Live Model Quota & Context (CTX) dual rings.** Tracks your native Gemini and Claude/GPT weekly & 5-hour quotas alongside live per-conversation context usage (`used / limit` & cache hit rate) with zero token cost. Click any quota row in the sidebar to bind the desktop Quota ring, and click either desktop ring to toggle its detail card.
 - **Weekly quota segments and today’s floor.** In sidebar **Settings → General → Weekly quota segments**, choose **Weekly days**, **Custom segments**, or **Off**. Weekly days starts with all seven days selected. Toggle the days you use, and the bars and desktop Weekly ring will show one segment per selected day. The marker shows what to keep for the selected days still ahead. The reset day counts when the reset is at 6 a.m. or later in your local time. **Today** or **Over** appears when you are at least five percentage points from the floor. Custom segments lets you set 2–20 divisions.
-- **Flexible display modes (including rings-only mode).** Independently toggle **Show Pet**, **Show Quota Ring**, and **Show Context Ring**. Drag the Quota and Context rings independently anywhere on the desktop. Hide the character to keep both rings visible, or hide the rings to keep only Gemini-chan.
+- **Flexible display modes (including rings-only mode).** Independently toggle **Show Pet**, **Show Quota Ring**, and **Show Context Ring**. Drag the Quota and Context rings independently anywhere on the desktop. Hide the character to keep both rings visible, or hide the rings to keep only the character.
 - **English, 简体中文, 繁體中文, and 日本語 built in.** Switch languages from either the sidebar or desktop menu for full UI, menus, meter details, and all 37 action quote pools.
 - **Quiet rainbow-glow bubbles & gentle wind-chime SFX.** Unified dark slate bubbles with a soft Gemini rainbow border announce key task/quota moments without spamming your screen. Optional Web Audio SFX play subtle wind-chime / marimba tones tailored to headpats, work pokes, and task completions.
 - **Interactive reactions & desk toys.** Pet her while idle, poke her while she is working for a quick “busy coding” reaction, or pull out a Feather Wand / Yarn Ball on the desktop. Pin any pose and click **↺ Auto** anytime to resume following Antigravity.
@@ -55,7 +58,11 @@ Copy this into an Antigravity conversation and approve the terminal command when
 Install Gemini-chan by running agy plugin install https://github.com/OrangeOrcaDraws/gemini-chan-antigravity-pet, then tell me where to open her panel.
 ```
 
-### 3. Clone and install locally
+### 3. Install from the release ZIP or a local clone
+
+For **v2.0.0**, extract `gemini-chan-antigravity-pet-v2.0.0.zip` and open a terminal in the extracted folder containing `plugin.json`. Skip the Git commands below and run the installer for your platform. Quit Antigravity and the desktop pet before upgrading. Your preferences, quotes, and custom skins stay in the separate data folder.
+
+To work from the repository instead, clone it first.
 
 ```sh
 git clone https://github.com/OrangeOrcaDraws/gemini-chan-antigravity-pet.git
@@ -65,7 +72,8 @@ cd gemini-chan-antigravity-pet
 **macOS and Linux**
 
 ```sh
-./scripts/install.sh
+chmod +x scripts/run-hook.sh
+sh scripts/install.sh
 ```
 
 **Windows PowerShell**
@@ -80,7 +88,7 @@ If Windows blocks the script under your execution policy, you can run it with a 
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1
 ```
 
-The scripts copy the native plugin to `~/.gemini/config/plugins/gemini-chan/` on macOS and Linux, or `%USERPROFILE%\.gemini\config\plugins\gemini-chan\` on Windows. To update, pull the latest changes and rerun the installer. Restart Antigravity after installing or updating.
+The scripts copy the native plugin to `~/.gemini/config/plugins/gemini-chan/` on macOS and Linux, or `%USERPROFILE%\.gemini\config\plugins\gemini-chan\` on Windows. To update, extract the new ZIP or pull the latest changes in your clone, then rerun the installer. Restart Antigravity after installing or updating.
 
 ### Update reminders
 
@@ -118,9 +126,22 @@ You can also run the desktop pet without opening the Antigravity IDE sidebar —
 ### Display Modes & Dual Rings
 
 - Open **Settings → Desktop Display** or the desktop right-click menu to independently toggle **Show Pet**, **Show Quota Ring**, and **Show Context Ring** in any combination (including rings-only or sidebar-only mode). Enabling any desktop item starts Electron automatically; turning all three off exits it.
-- The first item in each overlay’s right-click menu hides that element only. **Hide Gemini-chan** leaves both enabled rings visible, including rings set to **Click to Show**. Use **Close All Desktop Windows** at the bottom of any right-click menu or the tray menu to exit Electron. The sidebar and desktop share settings via `unified-config.json`.
+- The first item in each overlay’s right-click menu hides that element only. **Hide Gemini-chan** or **Hide Claude-chan** leaves both enabled rings visible, including rings set to **Click to Show**. Use **Close All Desktop Windows** at the bottom of any right-click menu or the tray menu to exit Electron. The sidebar and desktop share settings via `unified-config.json`.
 - Each ring starts docked beside Gemini-chan and follows her until you drag it. Drag either ring anywhere on the desktop. Choose **Reset Desktop Positions** from the right-click or system tray menu to restore the startup position and dock the rings again. **Settings → Layout Side** moves bubbles and docked rings to the other side. In the sidebar, click the status dropdown to pin any pose, and click **↺ Auto** anytime to resume following Antigravity.
 - Set either ring to **Click to Show** to toggle it with a headpat. When the pet is off, enabled rings stay visible. Gemini-chan can reach either horizontal edge at the default **Edge Inset** of zero. Increase **Edge Inset** to add space at the left and right edges. This gap scales with the desktop size. **Show Dock / Taskbar Icon** controls the app icon.
+
+### Reading the sidebar
+
+| Reading | What it covers |
+| --- | --- |
+| **This conversation** | Recorded calls in this chat, including earlier models if you switched mid-conversation. |
+| **Current cycle** | Calls across local conversations for the current model group (Gemini or Claude/GPT). The period defaults to **Weekly** and remembers your last choice, including **5h**. |
+| **Cache hit / Saved** | The left side shows cached input tokens. The right side estimates how much more those reads would have cost at the regular input rate. |
+| **Context** | The active context window. Its cache hit percentage describes the last call. |
+
+The amounts use [public text API rates](scripts/api-value.mjs) and local usage records. Your actual bill and subscription balance may differ from these estimates. Calls without a matching price still count toward tokens and are flagged. Storage fees are excluded. Claude cache writes use the five-minute rate.
+
+**Model Quotas** follows the current model. Click a group name to preview the other group, or enable **Settings → Sidebar → Show all model quotas**. Click a weekly or five-hour **meter** to bind the desktop ring. Changing the API period or previewing a group leaves the ring alone.
 
 ### Live Model Quotas & Context (CTX)
 
@@ -139,7 +160,7 @@ Both rings are 52 CSS pixels across at normal size. Each shows one main reading 
 
 ### Outfits & Custom Skin Packs
 
-**Starlight Pajamas** is bundled out of the box—open **Outfit** in sidebar settings or the desktop menu to switch between **Auto** (wears pajamas automatically during late night from 22:00), **Default**, and **Starlight Pajamas**. To add your own custom skin pack, place its folder in `~/.antigravity-gemini-chan/packs/skins/` (or `packs/skins/` inside your custom data directory) and restart.
+**Starlight Pajamas** is included for Gemini-chan—open **Outfit** in sidebar settings or the desktop menu to switch between **Auto** (wears pajamas automatically during late night from 22:00), **Default**, and **Starlight Pajamas**. To add your own custom skin pack, place its folder in `~/.antigravity-gemini-chan/packs/skins/` (or `packs/skins/` inside your custom data directory) and restart. In `pack.json`, set `"characterId": "claude"` for Claude-chan. Older packs without this field stay with Gemini-chan.
 
 ## Animation States
 
@@ -192,7 +213,7 @@ When you take out the Feather Wand, move the cursor near Gemini-chan to get her 
 
 ## Privacy & Scope
 
-Gemini-chan reads Antigravity data without modifying it and writes only its own local state and logs. It never uploads user data. Its only optional network request is an anonymous GitHub release check, which you can turn off in Settings.
+The plugin reads local Antigravity conversation logs to calculate context usage, API estimates, and cache savings. Quota checks use your signed-in Antigravity CLI. The plugin keeps these calculations on your machine and does not send conversation contents to GitHub. You can disable GitHub release checks in **Settings → Sidebar**.
 
 The project stays focused on being a lightweight WebM companion—it will not take over sending messages, starting chats, intercepting tool approvals, or bundle 3D/Live2D runtimes. For a heavier mini control center, feel free to fork this MIT repo.
 
@@ -220,7 +241,7 @@ The original `states` and `ambient` entries extend the English pools. Add the sa
 
 1. Put two transparent PNGs in [`assets/states/`](assets/states/), ideally on matching 512 × 512 canvases so the pose stays aligned. For video playback, add a transparent VP9 clip named `<action-id>.webm` to `assets/videos/`.
 2. Add an object to [`sidecars/gemini_chan/actions.json`](sidecars/gemini_chan/actions.json). Use a unique `id`, a menu `label`, a `work`, `reaction`, or `vibe` group, an `icon`, the frame delay in milliseconds (`frameMs`), and two filenames in `frames`. Set `bubbleStyle` to `speech`, `thought`, `burst`, or `love`. Add `"idleAmbient": true` to include the pose in idle rotation.
-3. Add lines under the new ID in `custom-quotes.json` or in the bundled [`quotes.json`](sidecars/gemini_chan/quotes.json).
+3. Add lines under the new ID in `custom-quotes.json` or in the bundled [`quotes.json`](sidecars/gemini_chan/quotes.json). Map the new action to a Claude-chan animation in [character-registry.mjs](scripts/character-registry.mjs).
 4. Reinstall from your local copy and restart Antigravity. Pick your new state in the right-click menu.
 
 ## Series Links
