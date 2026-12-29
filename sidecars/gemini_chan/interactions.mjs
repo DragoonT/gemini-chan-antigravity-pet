@@ -55,6 +55,12 @@ const localizedWork = {
     searching: '단서를 찾았어! 잠깐만 기다려!', reading: '잠깐만, 지금 읽고 있는 중이야…',
     wrench: '잠깐, 나사 반 바퀴만 더 조이면 돼!', sweat: '하나씩 차근차근~',
     holo_desk: '살살, 발바닥이 키보드 위에 올라가 있단 말이야!', holo_panels: '잠깐만, 화면 정리 중이야!'
+  },
+  id: {
+    coding: 'Lagi ngoding nih, jangan dicolek~', thinking: 'Ssst, aku lagi mikir…',
+    searching: 'Nemu jejaknya! Tunggu sebentar!', reading: 'Bentar ya, aku lagi baca…',
+    wrench: 'Tahan dulu, lagi ngencengin baut nih!', sweat: 'Satu-satu dong~',
+    holo_desk: 'Pelan-pelan, cakarku masih di keyboard!', holo_panels: 'Tunggu, aku lagi ngerapiin layar!'
   }
 };
 
@@ -63,7 +69,8 @@ const toyReplies = {
   zh: { feather: '哇，抓到了！', yarn: '喵！毛线球别跑～' },
   'zh-TW': { feather: '哇，抓到了！', yarn: '喵！毛線球別跑～' },
   ja: { feather: 'やった、キャッチ！', yarn: 'にゃっ、毛糸玉まて〜！' },
-  ko: { feather: '야호, 잡았다!', yarn: '냥! 털실 공 도망가지 마~' }
+  ko: { feather: '야호, 잡았다!', yarn: '냥! 털실 공 도망가지 마~' },
+  id: { feather: 'Wah! Tangkap!', yarn: 'Meong~!' }
 };
 
 export function isWorking(state) {

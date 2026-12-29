@@ -3232,32 +3232,35 @@ test('toy selection gates chase, lets work interrupt it and throttles toy bubble
   assert.equal(toy.kind, null);
 });
 
-test('all 37 actions and interaction pools have copy in all five languages', () => {
+test('all 37 actions and interaction pools have copy in all six languages', () => {
   const actions = read('sidecars/gemini_chan/actions.json');
   const en = read('sidecars/gemini_chan/quotes.json');
   const zh = read('sidecars/gemini_chan/quotes-zh.json');
   const zhTw = read('sidecars/gemini_chan/quotes-zh-TW.json');
   const ja = read('sidecars/gemini_chan/quotes-ja.json');
   const ko = read('sidecars/gemini_chan/quotes-ko.json');
+  const id = read('sidecars/gemini_chan/quotes-id.json');
   const custom = {
     states: { idle: ['Custom purr'] }, ambient: ['Custom whisper'],
     languages: {
       'zh-TW': { states: { idle: ['追加台詞'] } },
       ja: { states: { idle: ['追加の台詞'] } },
-      ko: { states: { idle: ['추가 대사'] } }
+      ko: { states: { idle: ['추가 대사'] } },
+      id: { states: { idle: ['Dialog tambahan'] } }
     }
   };
-  const books = mergeLocalizedQuotes(actions.map(action => action.id), en, { zh, 'zh-TW': zhTw, ja, ko }, custom);
+  const books = mergeLocalizedQuotes(actions.map(action => action.id), en, { zh, 'zh-TW': zhTw, ja, ko, id }, custom);
   for (const [language, book] of Object.entries(books)) {
     assert.equal(Object.keys(book.states).length, 37);
-    const script = { en: /[a-z]/i, zh: /\p{Script=Han}/u, 'zh-TW': /\p{Script=Han}/u, ja: /\p{Script=Hiragana}/u, ko: /\p{Script=Hangul}/u }[language];
+    const script = { en: /[a-z]/i, zh: /\p{Script=Han}/u, 'zh-TW': /\p{Script=Han}/u, ja: /\p{Script=Hiragana}/u, ko: /\p{Script=Hangul}/u, id: /[a-z]/i }[language];
     assert.ok(book.ambient.length >= 8);
     assert.match(book.ambient.join(' '), script);
     for (const action of actions) {
       const minimum = routineActionIds.includes(action.id) ? 2 : action.id in fallbacks ? 1 : 4;
       assert.ok(book.states[action.id].length >= minimum, action.id);
       assert.match(book.states[action.id].join(' '), script, action.id);
-      if (language !== 'en') assert.match(actionLabel(language, action), /[^\x00-\x7F]/);
+      if (language === 'id') assert.notEqual(actionLabel(language, action), action.label);
+      else if (language !== 'en') assert.match(actionLabel(language, action), /[^\x00-\x7F]/);
     }
     const pokes = createPetPokes();
     for (let i = 0; i < 8; i++) {
@@ -3282,16 +3285,26 @@ test('all 37 actions and interaction pools have copy in all five languages', () 
   assert.match(claudeKo.pout.idle, /\p{Script=Hangul}/u);
   assert.match(claudeKo.greetings.morning.join(' '), /\p{Script=Hangul}/u);
   assert.match(claudeKo.greetings.late_night.join(' '), /\p{Script=Hangul}/u);
+  const claudeId = read('assets/characters/claude/quotes-id.json');
+  assert.deepEqual(Object.keys(claudeId.states), Object.keys(claudeEn.states));
+  for (const lines of Object.values(claudeId.states)) assert.match(lines.join(' '), /[a-z]/i);
+  assert.match(claudeId.ambient.join(' '), /[a-z]/i);
+  assert.match(claudeId.pout.work, /[a-z]/i);
+  assert.match(claudeId.pout.idle, /[a-z]/i);
+  assert.match(claudeId.greetings.morning.join(' '), /[a-z]/i);
+  assert.match(claudeId.greetings.late_night.join(' '), /[a-z]/i);
   assert.ok(books.en.states.idle.includes('Custom purr'));
   assert.ok(books.en.ambient.includes('Custom whisper'));
   assert.ok(books['zh-TW'].states.idle.includes('追加台詞'));
   assert.ok(books.ja.states.idle.includes('追加の台詞'));
   assert.ok(books.ko.states.idle.includes('추가 대사'));
+  assert.ok(books.id.states.idle.includes('Dialog tambahan'));
   assert.ok(!books.zh.states.idle.includes('Custom purr'));
-  assert.deepEqual(Object.keys(languages), ['en', 'zh', 'zh-TW', 'ja', 'ko']);
+  assert.deepEqual(Object.keys(languages), ['en', 'zh', 'zh-TW', 'ja', 'ko', 'id']);
   assert.deepEqual(Object.keys(languages).map(lang => translate(lang, 'Desktop Pet')),
-    ['Desktop Pet', '桌宠', '桌寵', 'デスクトップペット', '데스크톱 펫']);
+    ['Desktop Pet', '桌宠', '桌寵', 'デスクトップペット', '데스크톱 펫', 'Pet Desktop']);
   assert.equal(normalizeLanguage('ko-KR'), 'ko');
+  assert.equal(normalizeLanguage('id-ID'), 'id');
   assert.equal(normalizeLanguage('EN'), 'en');
 });
 
@@ -3540,7 +3553,8 @@ test('weekly quota settings, weekday labels and usage copy cover all five locale
     'zh-CN': ['一二三四五六日', '今日底线：留 43% 给后续 3 天', '今日底线：留 14% 给后续 1 天', '今日余 +5%', '超支 −5%'],
     'zh-TW': ['一二三四五六日', '今日底線：留 43% 給後續 3 天', '今日底線：留 14% 給後續 1 天', '今日餘 +5%', '超支 −5%'],
     ja: ['月火水木金土日', '今日の目安：残り3日分に 43% を確保', '今日の目安：残り1日分に 14% を確保', '今日の余裕 +5%', '超過 −5%'],
-    ko: ['월화수목금토일', '오늘 기준선: 남은 3일용으로 43% 확보', '오늘 기준선: 남은 1일용으로 14% 확보', '오늘 여유 +5%', '초과 −5%']
+    ko: ['월화수목금토일', '오늘 기준선: 남은 3일용으로 43% 확보', '오늘 기준선: 남은 1일용으로 14% 확보', '오늘 여유 +5%', '초과 −5%'],
+    id: ['SSRKJSM', 'Batas hari ini: sisakan 43% untuk 3 hari lagi', 'Batas hari ini: sisakan 14% untuk 1 hari lagi', 'Hari ini +5%', 'Lewat −5%']
   })) {
     for (const key of keys) {
       const translated = translate(locale, key);
@@ -3900,7 +3914,7 @@ test('desktop shares the 90s work lease and keeps logical work separate from sil
   assert.equal(playback.resolve(rotated), 'brainstorm');
   assert.equal(rotated.work, 'thinking');
   assert.equal(announce(rotated, now), null);
-  for (const [language, thinkingLine] of [['en', /thinking/], ['zh', /思路/], ['zh-TW', /思路/], ['ja', /考え中/], ['ko', /생각 중/]]) {
+  for (const [language, thinkingLine] of [['en', /thinking/], ['zh', /思路/], ['zh-TW', /思路/], ['ja', /考え中/], ['ko', /생각 중/], ['id', /mikir/]]) {
     const reaction = createPetPokes().react(rotated.work, now, language);
     assert.equal(reaction.id, 'sweat');
     assert.match(reaction.text, thinkingLine);
@@ -4894,7 +4908,7 @@ test('desktop setup prepares an independent runtime and launches the installed p
 
 test('sidebar renders desktop control and update preferences and wires their actions', async t => {
   assert.deepEqual(Object.keys(languages).map(lang => translate(lang, 'Show Desktop Controls')), [
-    'Show Desktop Controls', '显示桌宠控件', '顯示桌寵控制項', 'デスクトップ操作を表示', '데스크톱 컨트롤 표시'
+    'Show Desktop Controls', '显示桌宠控件', '顯示桌寵控制項', 'デスクトップ操作を表示', '데스크톱 컨트롤 표시', 'Tampilkan Kontrol Desktop'
   ]);
   const html = readFileSync(join(root, 'sidecars/gemini_chan/index.html'), 'utf8');
   assert.match(html, /id="pref-showSidecarDesktopControls"/);
@@ -5397,11 +5411,11 @@ test('sidebar renders desktop control and update preferences and wires their act
     assert.equal(get('update-command').hidden, false);
     assert.equal(get('update-command').value, update.command);
 
-    const switchLabel = ['Check for updates', '检查新版本', '檢查新版本', 'アップデート確認', '업데이트 확인'];
-    const manualLabel = ['Check now', '立即检查', '立即檢查', '今すぐ確認', '지금 확인'];
-    const available = ['New version 1.0.4', '发现新版本 1.0.4', '發現新版本 1.0.4', '新バージョン 1.0.4', '새 버전 1.0.4'];
-    const latest = ['You’re up to date.', '已是最新版本。', '已是最新版本。', '最新版です。', '최신 버전입니다.'];
-    const failure = ['Update check failed.', '检查失败。', '檢查失敗。', 'アップデートを確認できませんでした。', '업데이트를 확인하지 못했습니다.'];
+    const switchLabel = ['Check for updates', '检查新版本', '檢查新版本', 'アップデート確認', '업데이트 확인', 'Cek pembaruan'];
+    const manualLabel = ['Check now', '立即检查', '立即檢查', '今すぐ確認', '지금 확인', 'Cek sekarang'];
+    const available = ['New version 1.0.4', '发现新版本 1.0.4', '發現新版本 1.0.4', '新バージョン 1.0.4', '새 버전 1.0.4', 'Versi baru 1.0.4'];
+    const latest = ['You’re up to date.', '已是最新版本。', '已是最新版本。', '最新版です。', '최신 버전입니다.', 'Sudah versi terbaru.'];
+    const failure = ['Update check failed.', '检查失败。', '檢查失敗。', 'アップデートを確認できませんでした。', '업데이트를 확인하지 못했습니다.', 'Gagal memeriksa pembaruan.'];
     for (const [index, lang] of Object.keys(languages).entries()) {
       get('pref-language').value = lang;
       get('pref-language').dispatch('change');
@@ -6097,7 +6111,7 @@ test('desktop controls and their new hints have five-language copy', () => {
     'Click to pet & toggle rings · Drag to move · Right-click for actions'
   ]) {
     assert.equal(translate('en', key), key);
-    for (const language of ['zh', 'zh-TW', 'ja', 'ko']) assert.notEqual(translate(language, key), key, language);
+    for (const language of ['zh', 'zh-TW', 'ja', 'ko', 'id']) assert.notEqual(translate(language, key), key, language);
   }
 });
 
@@ -6462,7 +6476,8 @@ test('all three desktop window titles have exact copy in each supported language
     zh: ['桌宠', '额度圆盘', '上下文圆盘'],
     'zh-TW': ['桌寵', '額度圓盤', '上下文圓盤'],
     ja: ['デスクトップペット', '利用枠メーター', 'コンテキストメーター'],
-    ko: ['데스크톱 펫', '할당량 링', '컨텍스트 링']
+    ko: ['데스크톱 펫', '할당량 링', '컨텍스트 링'],
+    id: ['Pet Desktop', 'Ring Kuota', 'Ring Konteks']
   };
   for (const language of Object.keys(languages)) {
     assert.deepEqual(titles.en.map(title => translate(language, title)), titles[language]);
@@ -7416,7 +7431,7 @@ test('low quota announcements preserve raw pool data and localize the period in 
   const { alert } = trackQuotaStep({ ...pool, fraction: 0.24, bucket: 20 }, pool);
   assert.deepEqual(alert, { pool, percent: '17%' });
   assert.deepEqual(Object.keys(languages).map(language => formatQuotaAlert(language, alert)), [
-    'Gemini · 5h · 17%', 'Gemini · 5 小时 · 17%', 'Gemini · 5 小時 · 17%', 'Gemini · 5 時間 · 17%', 'Gemini · 5시간 · 17%'
+    'Gemini · 5h · 17%', 'Gemini · 5 小时 · 17%', 'Gemini · 5 小時 · 17%', 'Gemini · 5 時間 · 17%', 'Gemini · 5시간 · 17%', 'Gemini · 5 jam · 17%'
   ]);
 });
 
