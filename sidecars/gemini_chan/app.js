@@ -99,6 +99,7 @@ let visibleNotice;
 let copyReset;
 let updateCopyReset;
 let updateFeedback;
+let updateInstallState;
 let lastQuota;
 let quotaInteractive;
 
@@ -611,7 +612,8 @@ function render(snapshot) {
   }
   renderSettings(snapshot.display ?? {});
   renderUpdate(snapshot.display?.checkUpdates ? snapshot.update : null,
-    previous?.display?.checkUpdates ? previous.update : null);
+    previous?.display?.checkUpdates ? previous.update : null,
+    snapshot.display?.checkUpdates ? snapshot.updateInstall : null);
   renderUpdateFeedback();
   renderContext(snapshot.context);
   const provider = snapshot.display?.apiProvider;
@@ -651,18 +653,44 @@ $('desktop-setup').addEventListener('click', async () => {
   }
 });
 
-function renderUpdate(update, previous) {
+function renderUpdate(update, previous, installState) {
   $('update-banner').hidden = !update;
   if (update?.version !== previous?.version) {
     $('update-command').hidden = true;
     clearTimeout(updateCopyReset);
     updateCopyReset = undefined;
+    if (updateInstallState && updateInstallState.version !== update?.version) updateInstallState = undefined;
   }
+  const serverInstall = installState && (!update || installState.version === update.version) ? installState : null;
+  if (serverInstall) updateInstallState = serverInstall;
+  const install = update && updateInstallState?.version === update.version ? updateInstallState : null;
   const release = $('update-release');
   if (update) release.setAttribute('href', update.releaseUrl);
   else release.removeAttribute('href');
   setText('update-version', update ? label('New version {version}', { version: update.version }) : '');
   setText('update-copy', label(updateCopyReset === undefined ? 'Copy command' : 'Copied'));
+
+  const installButton = $('update-install');
+  const copyButton = $('update-copy');
+  const installStatus = $('update-install-status');
+  if (installButton) {
+    const installed = install?.status === 'installed';
+    const updating = install?.status === 'updating';
+    installButton.hidden = installed;
+    installButton.disabled = updating || installed;
+    setText('update-install', label(updating ? 'Updating…' : 'Update now'));
+    if (copyButton) copyButton.hidden = installed;
+    if (installed) $('update-command').hidden = true;
+  }
+  if (installStatus) {
+    const statusText = !update || !install ? ''
+      : install.status === 'updating' ? label('Updating to {version}…', { version: install.version })
+      : install.status === 'installed' ? label('Updated to {version}. Restart Antigravity to apply.', { version: install.version })
+      : install.status === 'failed' ? label('Update failed. Try copying the update command.')
+      : '';
+    installStatus.hidden = !statusText;
+    setText('update-install-status', statusText);
+  }
 }
 
 function renderUpdateFeedback() {
@@ -690,6 +718,26 @@ $('update-now').addEventListener('click', async () => {
   } finally {
     button.disabled = false;
     renderUpdateFeedback();
+  }
+});
+
+$('update-install')?.addEventListener('click', async () => {
+  const updateInfo = data?.update;
+  const button = $('update-install');
+  if (!data?.display?.checkUpdates || !updateInfo?.version || button.disabled) return;
+  updateInstallState = { status: 'updating', version: updateInfo.version };
+  renderUpdate(updateInfo, updateInfo, updateInstallState);
+  try {
+    const result = await json('/api/updates/install', { version: updateInfo.version });
+    updateInstallState = {
+      status: result?.status ?? 'failed',
+      version: result?.version ?? updateInfo.version
+    };
+    void poll();
+  } catch {
+    updateInstallState = { status: 'failed', version: updateInfo.version };
+  } finally {
+    renderUpdate(data?.display?.checkUpdates ? data.update : null, data?.update ?? null, updateInstallState);
   }
 });
 

@@ -5075,6 +5075,7 @@ test('sidebar renders desktop control and update preferences and wires their act
   const copies = [];
   const updateRequests = [];
   let manualResult = { status: 'available', version: '1.0.4' };
+  let installResult = { status: 'installed', version: '1.0.4' };
   let clipboardWorks = true;
   let strandedQuota;
   const timeoutCallbacks = new Map();
@@ -5139,6 +5140,12 @@ test('sidebar renders desktop control and update preferences and wires their act
     if (path === '/api/updates/check') {
       updateRequests.push(path);
       return Response.json(manualResult);
+    }
+    if (path === '/api/updates/install') {
+      const payload = JSON.parse(options.body);
+      updateRequests.push({ install: payload.version });
+      snapshot.updateInstall = installResult;
+      return Response.json(installResult);
     }
     if (path === '/api/updates/dismiss') {
       updateRequests.push(JSON.parse(options.body));
@@ -5450,6 +5457,40 @@ test('sidebar renders desktop control and update preferences and wires their act
     await flush();
     assert.equal(get('update-banner').hidden, false);
     assert.equal(get('update-command').hidden, true);
+
+    assert.equal(get('update-install').hidden, false);
+    assert.equal(get('update-install').disabled, false);
+    assert.equal(get('update-install-status').hidden, true);
+    installResult = { status: 'failed', version: '1.0.4' };
+    await get('update-install').click();
+    await flush();
+    assert.deepEqual(updateRequests.at(-1), { install: '1.0.4' });
+    assert.equal(get('update-install').hidden, false);
+    assert.equal(get('update-install').disabled, false);
+    assert.equal(get('update-install-status').hidden, false);
+    assert.equal(get('update-install-status').textContent, translate('id', 'Update failed. Try copying the update command.'));
+
+    installResult = { status: 'installed', version: '1.0.4' };
+    await get('update-install').click();
+    await flush();
+    assert.equal(get('update-install').hidden, true);
+    assert.equal(get('update-copy').hidden, true);
+    assert.equal(get('update-install-status').hidden, false);
+    const restarted = [
+      'Updated to 1.0.4. Restart Antigravity to apply.',
+      '已更新到 1.0.4，请重启 Antigravity 生效。',
+      '已更新到 1.0.4，請重新啟動 Antigravity 以套用。',
+      '1.0.4 に更新しました。Antigravity を再起動して適用してください。',
+      '1.0.4(으)로 업데이트되었습니다. Antigravity를 재시작하여 적용하세요.',
+      'Diperbarui ke 1.0.4. Mulai ulang Antigravity untuk menerapkan.'
+    ];
+    for (const [index, lang] of Object.keys(languages).entries()) {
+      get('pref-language').value = lang;
+      get('pref-language').dispatch('change');
+      await flush();
+      assert.equal(get('update-install-status').textContent, restarted[index]);
+    }
+
     get('update-dismiss').click();
     await flush();
     assert.deepEqual(updateRequests.at(-1), { version: '1.0.4' });
