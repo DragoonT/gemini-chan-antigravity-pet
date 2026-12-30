@@ -58,7 +58,8 @@ const localizedQuotes = {
   zh: readConfig('./quotes-zh.json'),
   'zh-TW': readConfig('./quotes-zh-TW.json'),
   ja: readConfig('./quotes-ja.json'),
-  ko: readConfig('./quotes-ko.json')
+  ko: readConfig('./quotes-ko.json'),
+  id: readConfig('./quotes-id.json')
 };
 const actionIds = actions.map(action => action.id);
 const availableActionIds = new Set(actionIds);
