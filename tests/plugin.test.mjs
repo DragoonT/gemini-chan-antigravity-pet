@@ -3,7 +3,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { chmodSync, copyFileSync, cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { compareVersions, createUpdateChecker, updateCacheMs } from '../sidecars/gemini_chan/update-checker.mjs';
@@ -785,15 +785,22 @@ test('all six lifecycle handlers use the documented flat and matcher formats', (
   const hooks = read('hooks.json')['gemini-chan'];
   assert.deepEqual(Object.keys(hooks).sort(),
     ['PostInvocation', 'PostToolUse', 'PreInvocation', 'PreToolUse', 'SessionStart', 'Stop']);
+  const allowedCommands = process.platform === 'win32'
+    ? ['./scripts/run-hook.sh', 'node ./scripts/hook-bridge.mjs']
+    : ['./scripts/run-hook.sh'];
+  const commands = new Set();
   for (const [event, handlers] of Object.entries(hooks)) {
     assert.equal(handlers.length, 1);
     const toolHook = event.endsWith('ToolUse');
     if (toolHook) assert.equal(handlers[0].matcher, '*');
     const [handler] = toolHook ? handlers[0].hooks : handlers;
     assert.equal(handler.type, 'command');
-    assert.equal(handler.command, './scripts/run-hook.sh');
+    assert.ok(allowedCommands.includes(handler.command),
+      `unexpected hook command: ${handler.command}`);
+    commands.add(handler.command);
     assert.ok(Number.isInteger(handler.timeout));
   }
+  assert.equal(commands.size, 1);
 });
 
 const actions = read('sidecars/gemini_chan/actions.json');
@@ -7919,30 +7926,42 @@ test('hook-bridge records session appDataDir so desktop CTX resolves isolated tr
 
 test('desktop quota fallback yields to active sidecar, follows isolated usage-home tokens, retries failures, and wires desktop main', async t => {
   const { runtime } = bridge(t);
+  const windows = process.platform === 'win32';
+  const testPlatform = windows ? 'win32' : 'linux';
   const home = join(runtime, 'home');
   const providerDir = join(home, '.t3/userdata/providers/antigravity/prov-live');
-  const acpAppData = join(providerDir, 'antigravity-acp'), usageHome = join(providerDir, 'usage-home');
+  const acpAppData = join(providerDir, 'antigravity-acp'), usageHome = resolve(providerDir, 'usage-home');
   mkdirSync(acpAppData, { recursive: true });
   mkdirSync(join(usageHome, '.gemini/antigravity-cli'), { recursive: true });
   writeFileSync(join(usageHome, '.gemini/antigravity-cli/antigravity-oauth-token'), 'oauth-token', { mode: 0o600 });
 
-  const fakeAgy = join(runtime, 'agy');
+  const fakeAgy = join(runtime, windows ? 'agy.exe' : 'agy');
   const payload = JSON.stringify(usagePayload({
     buckets: [usageBucket('gemini-weekly', 0.71, late), usageBucket('gemini-5h', 0.91, late)]
   }));
-  writeFileSync(fakeAgy, `#!/bin/sh
+  writeFileSync(fakeAgy, windows ? '' : `#!/bin/sh
 if [ "$HOME" = '${usageHome}' ] && [ -n "$SSH_TTY" ] && [ -z "$DBUS_SESSION_BUS_ADDRESS" ] && [ "$XDG_CONFIG_HOME" = '${usageHome}/.config' ] && [ "$1" = "usage" ]; then
   printf '%s\\n' '${payload}'; exit 0
 fi
 echo 'Please sign in' >&2; exit 1
 `, { mode: 0o755 });
+  const runFile = windows ? async (command, args, { env }) => {
+    if (command === fakeAgy && env.HOME === usageHome && env.USERPROFILE === usageHome && env.SSH_TTY
+      && !env.DBUS_SESSION_BUS_ADDRESS && env.XDG_CONFIG_HOME === join(usageHome, '.config') && args[0] === 'usage') {
+      return { stdout: `${payload}\n` };
+    }
+    throw Object.assign(new Error('Please sign in'), { code: 1, stderr: 'Please sign in' });
+  } : undefined;
 
-  assert.equal(resolveAgyExecutable({ env: { GEMINI_CHAN_AGY_BIN: fakeAgy, PATH: '' }, home: runtime, platform: 'linux' }), fakeAgy);
-  assert.equal(resolveAgyExecutable({ env: { GEMINI_CHAN_AGY_BIN: 'rel/agy', PATH: '' }, home: runtime, platform: 'linux' }), undefined);
+  assert.equal(resolveAgyExecutable({ env: { GEMINI_CHAN_AGY_BIN: fakeAgy, PATH: '' }, home: runtime, platform: testPlatform }), fakeAgy);
+  assert.equal(resolveAgyExecutable({ env: { GEMINI_CHAN_AGY_BIN: 'rel/agy', PATH: '' }, home: runtime, platform: testPlatform }), undefined);
 
-  const hostEnv = { HOME: home, PATH: '', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus' };
-  assert.deepEqual(await fetchAgyQuota({ executable: fakeAgy, home, platform: 'linux', env: hostEnv }), emptyQuota);
-  const isolatedQuota = await fetchAgyQuota({ executable: fakeAgy, home, usageHome, platform: 'linux', env: hostEnv });
+  const hostEnv = {
+    HOME: home, ...(windows ? { USERPROFILE: home } : {}),
+    PATH: '', DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus'
+  };
+  assert.deepEqual(await fetchAgyQuota({ executable: fakeAgy, home, platform: testPlatform, env: hostEnv, runFile }), emptyQuota);
+  const isolatedQuota = await fetchAgyQuota({ executable: fakeAgy, home, usageHome, platform: testPlatform, env: hostEnv, runFile });
   assert.equal(isolatedQuota.windows.geminiWeekly.fraction, 0.71);
 
   const stateFile = join(runtime, 'state.json'), activeFile = join(runtime, 'active-conversation.json');
@@ -7953,7 +7972,7 @@ echo 'Please sign in' >&2; exit 1
     quotaFile, stateFile, activeConversationFile: activeFile, home, env: hostEnv, clock: () => now,
     fetchQuota: ({ signal, usageHome: candidate }) => {
       seenHomes.push(candidate ?? null);
-      return fetchAgyQuota({ executable: fakeAgy, signal, home, usageHome: candidate, platform: 'linux', env: hostEnv });
+      return fetchAgyQuota({ executable: fakeAgy, signal, home, usageHome: candidate, platform: testPlatform, env: hostEnv, runFile });
     }
   });
 
